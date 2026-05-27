@@ -56,8 +56,7 @@ def set_bmc_timezone(ip, login_account, login_password, timezone):
         manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     else:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
-            response_base_url.status, error_message)}
+        result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
 

@@ -54,7 +54,7 @@ def get_hostinterface(ip, login_account, login_password):
     response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_telemetry_service_url
     if response_base_url.status != utils.HTTP_OK:
-        result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % response_base_url.status}
+        result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (utils.REDFISH_API_PREFIX, response_base_url.status)}
         REDFISH_OBJ.logout()
         return result
 

@@ -64,7 +64,7 @@ def send_test_metric(ip, login_account, login_password, reportname):
             REDFISH_OBJ.logout()
             return result
     else:
-        result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % response_base_url.status}
+        result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (utils.REDFISH_API_PREFIX, response_base_url.status)}
         REDFISH_OBJ.logout()
         return result
 

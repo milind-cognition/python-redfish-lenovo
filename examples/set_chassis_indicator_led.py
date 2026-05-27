@@ -59,8 +59,7 @@ def set_chassis_indicator_led(ip, login_account, login_password, led_status):
             chassis_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
-                response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
         # Get response chassis url resource
         response_chassis_url = REDFISH_OBJ.get(chassis_url, None)

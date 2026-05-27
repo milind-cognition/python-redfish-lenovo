@@ -59,8 +59,7 @@ def lenovo_get_bmc_user_accounts(ip, login_account, login_password):
             account_service_url = response_base_url.dict["AccountService"][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
-                response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)

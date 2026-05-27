@@ -61,7 +61,7 @@ def get_serial_interfaces(ip, login_account, login_password, interfaceid):
             managers_url = base_response.dict['Managers'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(base_response)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (base_response.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (utils.REDFISH_API_PREFIX, base_response.status, error_message)}
             return result
 
         managers_url_response = REDFISH_OBJ.get(managers_url, None)

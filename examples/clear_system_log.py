@@ -60,7 +60,7 @@ def clear_system_log(ip, login_account, login_password, system_id, type):
         response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         # Find target LogService url from specified resource type

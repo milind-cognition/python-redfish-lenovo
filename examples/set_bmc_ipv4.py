@@ -66,8 +66,7 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
         manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     else:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
-            response_base_url.status, error_message)}
+        result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
         return result
 
     # Get the manager url response resource
