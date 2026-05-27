@@ -24,6 +24,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def set_system_name(ip, login_account, login_password, system_name):
@@ -51,7 +55,7 @@ def set_system_name(ip, login_account, login_password, system_name):
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     # Get ServiceBase resource
@@ -107,7 +111,7 @@ def set_system_name(ip, login_account, login_password, system_name):
             return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': 'exception msg %s' %e }
         return result
     finally:
@@ -126,6 +130,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["system_name"] = args.systemname
     return parameter_info
 
@@ -143,7 +148,7 @@ if __name__ == '__main__':
     try:
         system_name = parameter_info["system_name"]
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # set system name and check result
@@ -152,5 +157,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

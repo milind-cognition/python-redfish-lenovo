@@ -32,6 +32,11 @@ import requests
 import time
 from requests.packages.urllib3.exceptions import InsecureRequestWarning
 from requests.auth import HTTPBasicAuth
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def lenovo_update_firmware(ip, login_account, login_password, image, targets, fsprotocol, fsip, fsport, fsusername, fspassword, fsdir, imageurl=None):
     """ Lenovo update firmware
@@ -70,7 +75,7 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
                                          password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth="basic")
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -151,7 +156,7 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
                     requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
                     # Set BMC access credential
                     auth = HTTPBasicAuth(login_account, login_password)
-                    print("Start to upload the image, may take about 3~10 minutes...\n")
+                    logger.info("Start to upload the image, may take about 3~10 minutes...\n")
                     response = requests.post(firmware_update_url, auth=auth, files=files, verify=False)
                     response_code = response.status_code
                     F_image.close()
@@ -182,7 +187,7 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
                         requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
                         # Set BMC access credential
                         auth = HTTPBasicAuth(login_account, login_password)
-                        print("Start to upload the image, may take about 3~10 minutes...\n")
+                        logger.info("Start to upload the image, may take about 3~10 minutes...\n")
                         response = requests.post(firmware_upload_url, auth=auth, files=files, verify=False)
                         response_code = response.status_code
                         F_image.close()
@@ -253,7 +258,7 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
             result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (update_service_url, response_update_service_url.status, message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout of the current session
@@ -268,7 +273,7 @@ def task_monitor(REDFISH_OBJ, task_uri):
     """Monitor task status"""
     END_TASK_STATE = ["Cancelled", "Completed", "Exception", "Killed", "Interrupted", "Suspended", "Done", "Failed when Flashing Image."]
     time_start=time.time()
-    print("Start to refresh the firmware, please wait about 3~10 minutes...")
+    logger.info("Start to refresh the firmware, please wait about 3~10 minutes...")
     messages = []
     while True:
         response_task_uri = REDFISH_OBJ.get(task_uri, None)
@@ -356,6 +361,7 @@ def add_parameter():
 
     # Get the user specify parameter from the command line
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["image"] = args.image
     parameter_info["targets"] = args.targets
     parameter_info['fsprotocol'] = args.fsprotocol
@@ -394,7 +400,7 @@ if __name__ == '__main__':
         fsdir = parameter_info['fsdir']
         imageurl = parameter_info['imageurl']
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Update firmware result and check result
@@ -403,5 +409,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

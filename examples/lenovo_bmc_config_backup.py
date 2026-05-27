@@ -26,6 +26,11 @@ import traceback
 import lenovo_utils as utils
 import os
 import time
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 # get file size
 def getDocSize(path):
@@ -80,7 +85,7 @@ def lenovo_bmc_config_backup(ip, login_account, login_password, backup_password,
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check if the username, password, IP are correct\n"}
         return result
     # Get ServiceBase resource
@@ -203,7 +208,7 @@ def lenovo_bmc_config_backup(ip, login_account, login_password, backup_password,
                         messages = response_task_uri.dict['Messages']
                     if task_state == "Completed":
                         time_end = time.time()    
-                        print('time cost: %.2f' %(time_end-time_start)+'s')
+                        logger.info('time cost: %.2f' %(time_end-time_start)+'s')
                         result = {'ret': True, 'msg':  "The backuped bmc config file is saved in %s.%s" %(
                             export_uri, ' Messages: %s' %str(messages) if messages != [] else '')}
                         break
@@ -290,6 +295,7 @@ def add_parameter():
 
     # Get the user specify parameter from the command line
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["backuppasswd"] = args.backuppasswd
     parameter_info["backupfile"] = args.backupfile
     parameter_info["httpip"] = args.httpip
@@ -326,5 +332,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

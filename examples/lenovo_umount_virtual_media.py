@@ -25,6 +25,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_umount_virtual_media(ip, login_account, login_password, image, mounttype):
@@ -51,7 +55,7 @@ def lenovo_umount_virtual_media(ip, login_account, login_password, image, mountt
                                              password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth="basic")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -127,7 +131,7 @@ def lenovo_umount_virtual_media(ip, login_account, login_password, image, mountt
                     result = umount_virtual_media_from_rdoc(REDFISH_OBJ, remotecontrol_url, image)
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout
@@ -311,6 +315,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info['image'] = args.image
     parameter_info['mounttype'] = args.mounttype
     return parameter_info
@@ -330,7 +335,7 @@ if __name__ == '__main__':
         image = parameter_info['image']
         mount_type = parameter_info["mounttype"]
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Get mount media iso result and check result
@@ -339,5 +344,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

@@ -24,6 +24,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def del_event_subscriptions(ip, login_account, login_password,option_command):
     """Del event subscriptions
@@ -50,7 +55,7 @@ def del_event_subscriptions(ip, login_account, login_password,option_command):
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     # Get ServiceBase resource
@@ -115,7 +120,7 @@ def del_event_subscriptions(ip, login_account, login_password,option_command):
                 '/redfish/v1', response_base_url.status, error_message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Exception msg %s" % e}
         return result
     finally:
@@ -137,6 +142,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     dict_option = {}
     if args.destination:
         dict_option["destination"] = args.destination
@@ -163,5 +169,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

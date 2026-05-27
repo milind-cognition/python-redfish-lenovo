@@ -31,11 +31,16 @@
 ###
 
 import sys
+import logging
 import redfish
 import json
 import traceback
 import lenovo_utils as utils
 from urllib.parse import urlparse
+
+
+logger = logging.getLogger(__name__)
+
 
 def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsport, fsusername, fspassword, image, fsdir, inserted=True, writeprotocol=True, imageurl=None):
     """Mount an ISO or IMG image file from a file server to the host as a DVD or USB drive.
@@ -68,7 +73,7 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
                                              password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth="basic")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -176,7 +181,7 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
                                     return result
                                 else:
                                     if fsprotocol.lower() == "https":
-                                        print("Error may be caused by failure to connect to the HTTPS file server. Please check its username and password requirements.")
+                                        logger.info("Error may be caused by failure to connect to the HTTPS file server. Please check its username and password requirements.")
                                     error_message = utils.get_extended_error(response)
                                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                                         members_url, response.status, error_message)}
@@ -239,7 +244,7 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                 root, response_url.status, error_message)}
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout
@@ -267,7 +272,7 @@ def check_param(fsprotocol, fsip, fsport, fsdir, image, imageurl, fsusername, fs
                 image = url.path.split('/')[-1]
                 fsdir = url.path.rsplit('/', 1)[0]
         except Exception as e:
-            traceback.print_exc()
+            logger.exception("An error occurred")
             return {'ret': False,'msg': "Please check if the imageurl is correct.\nerror_message: %s" % (e)}
     image_info = (fsprotocol.upper(), port(fsport), dir(fsdir), fsip ,image, fsusername, fspassword)
     return {'ret': True, 'msg':"Analysis successful", "image_info": image_info}
@@ -305,6 +310,7 @@ Example of CIFS:
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     config_file = args.config
     config_ini_info = utils.read_config(config_file)
 
@@ -362,7 +368,7 @@ if __name__ == '__main__':
         writeprotocol = parameter_info['writeprotocol']
         imageurl = parameter_info['imageurl']
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Get mount media iso result and check result
@@ -371,5 +377,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

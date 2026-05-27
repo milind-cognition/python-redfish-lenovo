@@ -26,6 +26,10 @@ import traceback
 import lenovo_utils as utils
 import os
 import time
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 # get file size
@@ -132,7 +136,7 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -241,7 +245,7 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                         }
 
                 # Perform post to do restore action
-                print("It may take 1 or 2 minutes to restore bmc config, please wait...")
+                logger.info("It may take 1 or 2 minutes to restore bmc config, please wait...")
                 response_restore_url = REDFISH_OBJ.post(restore_target_url, body=restore_body)
                 if response_restore_url.status != 200 and response_restore_url.status != 204:
                     error_message = utils.get_extended_error(response_restore_url)
@@ -297,7 +301,7 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                 return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Exception msg %s" % e}
         return result
     finally:
@@ -350,6 +354,7 @@ def add_parameter():
 
     # Get the user specify parameter from the command line
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["backuppasswd"] = args.backuppasswd
     parameter_info["backupfile"] = args.backupfile
     parameter_info["httpip"] = args.httpip
@@ -387,5 +392,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

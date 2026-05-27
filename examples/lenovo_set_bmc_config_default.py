@@ -24,6 +24,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def lenovo_set_bmc_config_default(ip, login_account, login_password):
     """set BMC configuration default
@@ -48,7 +53,7 @@ def lenovo_set_bmc_config_default(ip, login_account, login_password):
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check if the username, password, IP are correct\n"}
         return result
     # Get ServiceBase resource
@@ -145,6 +150,7 @@ if __name__ == '__main__':
     argget = utils.create_common_parameter_list()
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
 
     # Get connection info from the parameters user specified
     ip = parameter_info['ip']
@@ -157,5 +163,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

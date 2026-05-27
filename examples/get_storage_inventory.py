@@ -22,9 +22,13 @@
 
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_storage_inventory(ip, login_account, login_password, system_id):
@@ -49,7 +53,7 @@ def get_storage_inventory(ip, login_account, login_password, system_id):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
     storage_details = []
@@ -184,6 +188,7 @@ if __name__ == '__main__':
     argget = utils.create_common_parameter_list()
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     
     # Get connection info from the parameters user specified
     ip = parameter_info['ip']
@@ -197,5 +202,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

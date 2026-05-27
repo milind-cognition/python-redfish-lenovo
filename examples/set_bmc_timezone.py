@@ -24,6 +24,10 @@ import sys
 import redfish
 import json
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def set_bmc_timezone(ip, login_account, login_password, timezone):
@@ -114,6 +118,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["timezone"] = args.timezone
     return parameter_info
 
@@ -134,5 +139,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

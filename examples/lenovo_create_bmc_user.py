@@ -25,6 +25,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 #set user privileges
 def set_custom_role_privileges(REDFISH_OBJ,response_account_service_url,roleid,authority):
@@ -174,7 +179,7 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -372,7 +377,7 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
                     return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "exception msg %s" % e}
         return result
     finally:
@@ -421,6 +426,7 @@ Example:
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["newusername"] = args.newusername
     parameter_info["newuserpasswd"] = args.newuserpasswd
     parameter_info["authority"] = args.authority
@@ -443,7 +449,7 @@ if __name__ == '__main__':
         authority = parameter_info['authority']
         accounttypes = parameter_info['accounttypes']
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # create bmc user result and check result
@@ -452,5 +458,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

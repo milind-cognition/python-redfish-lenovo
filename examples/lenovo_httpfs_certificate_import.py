@@ -24,6 +24,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_httpfs_certificate_import(ip, login_account, login_password, certfile):
@@ -57,7 +61,7 @@ def lenovo_httpfs_certificate_import(ip, login_account, login_password, certfile
     try:
         REDFISH_OBJ.login(auth="session")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -111,7 +115,7 @@ def lenovo_httpfs_certificate_import(ip, login_account, login_password, certfile
             return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout of the current session
@@ -120,7 +124,6 @@ def lenovo_httpfs_certificate_import(ip, login_account, login_password, certfile
         except:
             pass
         return result
-
 
 
 def read_cert_file_pem(cert):
@@ -147,6 +150,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["certfile"] = args.certfile
     return parameter_info
 
@@ -165,5 +169,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

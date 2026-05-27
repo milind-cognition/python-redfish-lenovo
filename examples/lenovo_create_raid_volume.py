@@ -22,9 +22,13 @@
 
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raidid, volume_name, raid_type, volume_capacity, read_policy, write_policy, io_policy, access_policy, drive_cache_policy, strip_size_bytes, drive_list):
@@ -71,7 +75,7 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
     storage_details = []
@@ -180,7 +184,7 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
                             if "available_storagepools_url" in check_result:
                                 available_storage_pools_url = check_result['available_storagepools_url']
                         else:
-                            sys.stderr.write(check_result['msg'] + '\n')
+                            logger.error(check_result['msg'])
                             sys.exit(1)
                         
                     target_raid_volumes_url = list_raid_volume_urls[raid_index]
@@ -197,7 +201,7 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
                         if "available_storagepools_url" in check_result:
                             available_storage_pools_url = check_result['available_storagepools_url']
                     else:
-                        sys.stderr.write(check_result['msg'] + '\n')
+                        logger.error(check_result['msg'])
                         sys.exit(1)
                 if target_raid_volumes_url is None:
                     target_raid_volumes_url = list_raid_volume_urls[raid_index]
@@ -392,6 +396,7 @@ Example:
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["raidid"] = args.raidid
     parameter_info["name"] = args.name
     parameter_info["raidtype"] = args.raidtype
@@ -427,5 +432,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

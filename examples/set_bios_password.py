@@ -20,12 +20,15 @@
 ###
 
 
-
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def set_bios_password(ip, login_account, login_password, system_id, bios_password_name, bios_password, oldbiospass):
@@ -56,7 +59,7 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
 
@@ -189,7 +192,7 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
                 return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout of the current session
@@ -213,6 +216,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info['bios_password_name'] = args.name
     parameter_info['bios_password'] = args.biospasswd
     parameter_info['bios_oldpassword'] = args.oldbiospasswd
@@ -235,7 +239,7 @@ if __name__ == '__main__':
         bios_password = parameter_info['bios_password']
         bios_oldpassword = parameter_info['bios_oldpassword']
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Set bios password result and check result
@@ -244,5 +248,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

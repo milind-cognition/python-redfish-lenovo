@@ -20,12 +20,15 @@
 ###
 
 
-
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def raw_command_get(ip, login_account, login_password, resource_uri):
@@ -50,7 +53,7 @@ def raw_command_get(ip, login_account, login_password, resource_uri):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -87,6 +90,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["resource_uri"] = args.resource_uri
     return parameter_info
 
@@ -109,6 +113,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['data'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

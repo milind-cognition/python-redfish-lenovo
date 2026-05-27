@@ -20,12 +20,16 @@
 ###
 import ast
 import sys
+import logging
 import redfish
 import json
 import time
 import traceback
 import lenovo_utils as utils
 from  mount_virtual_media import check_param
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_mount_virtual_media(ip, login_account, login_password, image, mounttype, fsprotocol, fsip, fsport, fsusername, fspassword, fsdir, readonly, domain, options,  inserted=True, writeprotocol=True, imageurl=None):
@@ -74,7 +78,7 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
                                              password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth="basic")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -162,7 +166,7 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
                     response_enable_url = REDFISH_OBJ.post(Enable_Media_url, body=body)
                     if response_enable_url.status in [200, 201, 204]:
                         time.sleep(10)
-                        print("Enable remote media support")
+                        logger.info("Enable remote media support")
                     else:
                         error_message = utils.get_extended_error(response_enable_url)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -193,7 +197,7 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
                 response_enable_url = REDFISH_OBJ.post(Enable_Media_url, body=body)
                 if response_enable_url.status in [200, 201, 204]:
                     time.sleep(10)
-                    print('Enable remote media support')
+                    logger.info('Enable remote media support')
                 else:
                     error_message = utils.get_extended_error(response_enable_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -262,7 +266,7 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
             return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
         return result
     finally:
@@ -408,7 +412,7 @@ def mount_virtual_media(REDFISH_OBJ, members_list, protocol, fsip, fsport, fsdir
                     return result
                 else:
                     if protocol.lower() == "https":
-                        print("Error may be caused by failure to connect to the HTTPS file server. Please check its username and password requirements.")
+                        logger.info("Error may be caused by failure to connect to the HTTPS file server. Please check its username and password requirements.")
                     error_message = utils.get_extended_error(response)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                         members_url, response.status, error_message)}
@@ -442,10 +446,10 @@ def mount_virtual_media_from_rdoc(REDFISH_OBJ, remotecontrol_url, remotemap_url,
             body["Password"] = fspassword
         response_upload_url = REDFISH_OBJ.post(upload_url, body=body)
         if response_upload_url.status in [200, 201, 204]:
-            print("Upload media iso successful, next will mount media iso...")
+            logger.info("Upload media iso successful, next will mount media iso...")
         else:
             if fsprotocol.lower() == "https":
-                print("Error may be caused by failure to connect to the HTTPS file server. Please check its username and password requirements.")
+                logger.info("Error may be caused by failure to connect to the HTTPS file server. Please check its username and password requirements.")
             error_message = utils.get_extended_error(response_upload_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
             upload_url, response_upload_url.status, error_message)}
@@ -514,7 +518,7 @@ def mount_virtual_media_from_network(REDFISH_OBJ, remotemap_url, image, fsip, fs
         # Add image member
         response_images_member = REDFISH_OBJ.post(images_member_url, headers=headers, body=body)
         if response_images_member.status in [200, 201, 204]:
-            print("Add image member successful.")
+            logger.info("Add image member successful.")
         else:
             error_message = utils.get_extended_error(response_images_member)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -595,7 +599,7 @@ def mount_virtual_media_from_rdoc_bhs(REDFISH_OBJ, members_list, protocol, fsip,
                     return result
                 else:
                     if protocol.lower() == "https":
-                        print(
+                        logger.warning(
                             "Error may be caused by failure to connect to the HTTPS file server. Please check its username and password requirements.")
                     error_message = utils.get_extended_error(response)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -669,6 +673,7 @@ Example of SFTP/FTP/Samba:
 
     # Get the user specify parameter from the command line
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["image"] = args.image
     parameter_info["mounttype"] = args.mounttype
     parameter_info['fsprotocol'] = args.fsprotocol
@@ -717,7 +722,7 @@ if __name__ == '__main__':
         writeprotocol = parameter_info['writeprotocol']
         imageurl = parameter_info['imageurl']
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Get mount media iso result and check result
@@ -727,5 +732,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

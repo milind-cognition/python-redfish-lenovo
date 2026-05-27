@@ -20,13 +20,16 @@
 ###
 
 
-
 import sys
 import json
 import time
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def raw_command_post(ip, login_account, login_password, action_target, body=None):
@@ -53,7 +56,7 @@ def raw_command_post(ip, login_account, login_password, action_target, body=None
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -73,7 +76,7 @@ def raw_command_post(ip, login_account, login_password, action_target, body=None
     message_extendedinfo = ""
     if response_url.status == 202:
         task_uri = response_url.dict['@odata.id']
-        print("This is a time consuming action. Start to monitor the generated task %s.\n" %(task_uri))
+        logger.info("This is a time consuming action. Start to monitor the generated task %s.\n" %(task_uri))
         result = task_monitor(REDFISH_OBJ, task_uri)
         if result['msg'] != "":
             message_extendedinfo = "task_state: %s, msg: %s" %(result['task_state'], result['msg'])
@@ -93,8 +96,8 @@ def raw_command_post(ip, login_account, login_password, action_target, body=None
 
 
 def flush(percent):
-    list = ['|', '\\', '-', '/']
-    for i in list:
+    indicators = ['|', '\\', '-', '/']
+    for i in indicators:
         sys.stdout.write(' ' * 100 + '\r')
         sys.stdout.flush()
         sys.stdout.write(i + (('          PercentComplete: %d' %percent) if percent > 0 else '') + '\r')
@@ -122,14 +125,12 @@ def task_monitor(REDFISH_OBJ, task_uri):
             if task_state in RUNNING_TASK_STATE:
                 if task_state != current_state:
                     current_state = task_state
-                    print('Task state is %s, wait a minute' % current_state)
+                    logger.info('Task state is %s, wait a minute' % current_state)
                     continue
                 else:
                     flush(percent)
             elif task_state in END_TASK_STATE:
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                print("End of the task")
+                logger.info("End of the task")
                 result = {'ret':True, 'task_state':task_state, 'msg': ' Messages: %s' %str(messages) if messages != [] else ''}
                 return result
             else:
@@ -157,6 +158,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["action_target"] = args.action_target
     parameter_info["body"] = args.body
     return parameter_info
@@ -181,6 +183,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

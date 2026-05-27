@@ -27,6 +27,9 @@ import redfish
 import lenovo_utils as utils
 
 
+logger = logging.getLogger(__name__)
+
+
 def lenovo_delete_ssh_pubkey(ip, login_account, login_password, user_name, keyid=None):
     """Delete SSH Pubkey    
     :params ip: BMC IP address
@@ -176,6 +179,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["username"] = args.username
     parameter_info["keyid"] = args.keyid
     return parameter_info
@@ -198,6 +202,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

@@ -22,9 +22,13 @@
 
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrate, stopbits, parity, enabled):
@@ -58,7 +62,7 @@ def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrat
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
         
@@ -185,6 +189,7 @@ def add_parameter():
     argget.add_argument('--enabled', type=str, default='', help='This property indicates if this interface is enabled. Support:(0:false,1:true)')
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     # Parse the added parameters
     try:
         parameter_info['bitrate'] = args.bitrate
@@ -215,7 +220,7 @@ if __name__ == '__main__':
     
     # check parameter for user specified
     if not bitrate and not stopbits and not parity and not enabled:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
     
     # Set serial interfaces and check result
@@ -224,7 +229,7 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 
     

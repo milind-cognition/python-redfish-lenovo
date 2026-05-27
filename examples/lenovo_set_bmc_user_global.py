@@ -21,6 +21,7 @@
 
 
 import sys
+import logging
 import redfish
 import json
 import traceback
@@ -28,6 +29,10 @@ import lenovo_utils as utils
 
 import requests
 from requests.packages.urllib3.exceptions import InsecureRequestWarning
+
+
+logger = logging.getLogger(__name__)
+
 
 # This function is used to enable/disable complex password setting via WebAPI.
 def enable_complex_password(ip, login_account, login_password, enabled, flag_SR635_SR655):
@@ -215,7 +220,7 @@ def lenovo_set_bmc_user_global(ip, login_account, login_password, setting_dict):
             return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret':False, 'msg':"Error message %s" %e}
     finally:
         # Logout of the current session
@@ -247,6 +252,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
 
     globalsetting_dict = {}
     if args.PasswordChangeOnFirstAccess is not None:
@@ -286,7 +292,7 @@ if __name__ == '__main__':
 
     # check the parameters user specified
     if not parameter_info["globalsetting_dict"]:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Update user password result and check result   
@@ -295,6 +301,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

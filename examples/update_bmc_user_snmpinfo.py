@@ -46,6 +46,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def update_bmc_user_snmpinfo(ip, login_account, login_password,
@@ -93,7 +97,7 @@ def update_bmc_user_snmpinfo(ip, login_account, login_password,
         # Login into the server
         REDFISH_OBJ.login(auth="basic")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -173,7 +177,7 @@ def update_bmc_user_snmpinfo(ip, login_account, login_password,
 
         result = {'ret': False, 'msg': "Specified BMC username %s doesn't exist. Please check whether the BMC username is correct." %(username)}
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret':False, 'msg':"Error message %s" %e}
     finally:
         # Logout
@@ -221,6 +225,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["username"] = args.username
     parameter_info["authentication_protocol"] = args.authentication_protocol
     parameter_info["privacy_protocol"] = args.privacy_protocol
@@ -249,6 +254,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

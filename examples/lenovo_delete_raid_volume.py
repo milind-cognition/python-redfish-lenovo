@@ -22,9 +22,13 @@
 
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raidid, volume_name):
@@ -54,7 +58,7 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
     storage_details = []
@@ -201,6 +205,7 @@ Example:
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["raidid"] = args.raidid
     parameter_info["name"] = args.name
     return parameter_info
@@ -222,5 +227,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

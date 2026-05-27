@@ -25,6 +25,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def lenovo_get_bmc_user_global(ip, login_account, login_password):
     """get bmc user global settings 
@@ -81,7 +86,7 @@ def lenovo_get_bmc_user_global(ip, login_account, login_password):
         result['entries'] = global_setting
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret':False, 'msg':"Error message %s" %e}
     finally:
         # Logout of the current session
@@ -97,6 +102,7 @@ def add_parameter():
     argget = utils.create_common_parameter_list(description_string="This tool can be used to get BMC user global setting include password policy and web inactivity session timeout.")
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     return parameter_info
 
 
@@ -115,6 +121,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

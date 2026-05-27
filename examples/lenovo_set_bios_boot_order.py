@@ -22,9 +22,13 @@
 
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_set_bios_boot_order(ip, login_account, login_password, system_id, bootorder):
@@ -51,7 +55,7 @@ def lenovo_set_bios_boot_order(ip, login_account, login_password, system_id, boo
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
 
@@ -253,7 +257,7 @@ def lenovo_set_bios_boot_order(ip, login_account, login_password, system_id, boo
         return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret':False, 'msg':"error_message:%s" %(e)}
     finally:
         # Logout of the current session
@@ -274,6 +278,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     if args.bootorder is not None:
         parameter_info["bootorder"] = args.bootorder
     return parameter_info
@@ -293,7 +298,7 @@ if __name__ == '__main__':
     try:
         bootorder = parameter_info["bootorder"]
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Get set bios boot order result and check result
@@ -302,5 +307,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

@@ -25,6 +25,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def disable_bmc_user(ip, login_account, login_password, username):
@@ -49,7 +53,7 @@ def disable_bmc_user(ip, login_account, login_password, username):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     try:
@@ -120,7 +124,7 @@ def disable_bmc_user(ip, login_account, login_password, username):
                                                                                                     response_accounts_url.status,
                                                                                                     error_message)}
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret':False, 'msg':"error message %s" %e}
     finally:
         # Logout of the current session
@@ -137,6 +141,7 @@ def add_parameter():
     argget.add_argument('--username', type=str, required=True, help='Input the set disabled BMC user name')
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     if args.username is not None:
         parameter_info["username"] = args.username
     return parameter_info
@@ -160,5 +165,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

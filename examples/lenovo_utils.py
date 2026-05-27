@@ -17,12 +17,24 @@
 ###
 
 
-import sys, os
+import sys
+import os
 import argparse
 import configparser
+import logging
 import redfish
 import traceback
 import time
+
+logger = logging.getLogger(__name__)
+
+
+def setup_logging(level=logging.INFO):
+    """Configure logging for Redfish scripts."""
+    logging.basicConfig(
+        level=level,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
 
 
 # Define global variable
@@ -152,8 +164,7 @@ def read_config(config_file):
             except:
                 config_ini_info['timeout'] = 30
     except:
-        traceback.print_exc()
-        sys.stderr.write("Please check the file path is correct")
+        logger.exception("Failed to read configuration file")
         sys.exit(1)
     return config_ini_info
 
@@ -234,20 +245,20 @@ def parse_parameter(args):
 
     # Check connect information
     if not config_ini_info['ip'] or not config_ini_info['user'] or not config_ini_info['passwd']:
-        sys.stderr.write("BMC connect information (ip/username/password) is needed. Please provide them by command line -i,-u,-p or configuration file (default config.ini).")
+        logger.error("BMC connect information (ip/username/password) is needed. Please provide them by command line -i,-u,-p or configuration file (default config.ini).")
         sys.exit(1)
         
     # Check cafile exist or not
     if g_CAFILE is not None and g_CAFILE != "" and not os.path.exists(g_CAFILE):
-        sys.stderr.write("Specified certificate file %s does not exist." % (g_CAFILE))
+        logger.error("Specified certificate file %s does not exist.", g_CAFILE)
         sys.exit(1)
         
     return config_ini_info
 
 
 def flush(percent):
-    list = ['|', '\\', '-', '/']
-    for i in list:
+    indicators = ['|', '\\', '-', '/']
+    for i in indicators:
         sys.stdout.write(' ' * 100 + '\r')
         sys.stdout.flush()
         sys.stdout.write(i + (('          PercentComplete: %d' %percent) if percent > 0 else '') + '\r')
@@ -274,26 +285,18 @@ def task_monitor(REDFISH_OBJ, task_uri):
             if task_state in RUNNING_TASK_STATE:
                 if task_state != current_state:
                     current_state = task_state
-                    print('Task state is %s, wait a minute' % current_state)
+                    logger.info('Task state is %s, wait a minute', current_state)
                     continue
                 else:
                     flush(percent)
             elif task_state.startswith("Downloading"):
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                sys.stdout.write(task_state + '\r')
-                sys.stdout.flush()
+                logger.info('%s', task_state)
                 continue
             elif task_state.startswith("Update"):
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                sys.stdout.write(task_state + '\r')
-                sys.stdout.flush()
+                logger.info('%s', task_state)
                 continue
             elif task_state in END_TASK_STATE:
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                print("End of the task")
+                logger.info("End of the task")
                 result = {'ret': True, 'task_state': task_state,
                           'msg': ' Messages: %s' % str(messages) if messages != [] else ''}
                 return result

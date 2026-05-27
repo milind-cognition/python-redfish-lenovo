@@ -25,6 +25,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def lenovo_del_alert_recipient(ip, login_account, login_password, index_id):
     """delete bmc alert recipient
@@ -50,7 +55,7 @@ def lenovo_del_alert_recipient(ip, login_account, login_password, index_id):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -103,7 +108,7 @@ def lenovo_del_alert_recipient(ip, login_account, login_password, index_id):
             return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error message %s" %e}
         return result
     finally:
@@ -120,6 +125,7 @@ def add_parameter():
     argget.add_argument('--Id', type=int,  required=True, choices=range(1, 13), help='Id of the recipient, scope is 1 ~ 12. ')
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["Id"] = str(args.Id)
     return parameter_info
 
@@ -140,6 +146,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

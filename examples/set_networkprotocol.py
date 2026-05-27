@@ -24,6 +24,11 @@ import redfish
 import json
 import lenovo_utils as utils
 import traceback
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def set_networkprotocol(ip, login_account, login_password, service, enabled, port):
     """This feature provides abilities to enable or disable a BMC service and to change port numbers
@@ -54,7 +59,7 @@ def set_networkprotocol(ip, login_account, login_password, service, enabled, por
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     # Get ServiceBase resource
@@ -125,7 +130,7 @@ def set_networkprotocol(ip, login_account, login_password, service, enabled, por
             return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': 'exception msg %s' % e}
         return result
     finally:
@@ -149,6 +154,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     if args.service is not None:
         parameter_info["service"] = args.service
     parameter_info["enabled"] = args.enabled
@@ -171,7 +177,7 @@ if __name__ == '__main__':
         enabled = parameter_info["enabled"]
         port = parameter_info["port"]
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # set service port and check result
@@ -180,5 +186,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

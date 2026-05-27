@@ -21,6 +21,7 @@
 
 
 import sys
+import logging
 import requests
 from requests.packages.urllib3.exceptions import InsecureRequestWarning
 from requests.auth import HTTPBasicAuth
@@ -30,6 +31,9 @@ import time
 import traceback
 import lenovo_utils as utils
 from urllib.parse import urlparse
+
+
+logger = logging.getLogger(__name__)
 
 
 def update_firmware(ip, login_account, login_password, image, targets, fsprotocol, fsip, fsport, fsusername, fspassword, fsdir, imageurl=None, applytime="Immediate"):
@@ -69,7 +73,7 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
                                          password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
 
@@ -109,7 +113,7 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
                     response = REDFISH_OBJ.patch(update_service_url, body=body)
                     if response.status == 200:
                         targets = response.dict["HttpPushUriTargets"]
-                        print("HttpPushUriTargets is %s" %targets)
+                        logger.info("HttpPushUriTargets is %s" %targets)
                     else:
                         message = utils.get_extended_error(response)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (
@@ -143,7 +147,7 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
                         return result
                     multipart_target = login_host + "/redfish/v1/UpdateService/FirmwareInventory/BMC-Backup"
                     BMC_parameters = {'Targets': [multipart_target]}
-                    print("MultipartHttpPushUriTargets is %s" % [multipart_target])
+                    logger.info("MultipartHttpPushUriTargets is %s" % [multipart_target])
                 else:
                     multipart_target = ''
                     BMC_parameters = {'Targets': []}
@@ -257,7 +261,7 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
             result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (update_service_url, response_update_service_url.status, message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout of the current session
@@ -286,14 +290,14 @@ def check_param(fsprotocol, fsip, fsport, fsdir, image, imageurl, fsusername, fs
                 image = url.path.split('/')[-1]
                 fsdir = url.path.rsplit('/', 1)[0]
         except Exception as e:
-            traceback.print_exc()
+            logger.exception("An error occurred")
             return {'ret':False,'msg': "Please check if the imageurl is correct.\nerror_message: %s" % (e)}
     image_info = (fsprotocol.upper(),port(fsport),dir(fsdir),fsip,image,fsusername,fspassword)
     return {'ret': True, 'msg':"Analysis successful", 'image_info': image_info}
 
 def flush(percent):
-    list = ['|', '\\', '-', '/']
-    for i in list:
+    indicators = ['|', '\\', '-', '/']
+    for i in indicators:
         sys.stdout.write(' ' * 100 + '\r')
         sys.stdout.flush()
         sys.stdout.write(i + (('          PercentComplete: %d' %percent) if percent > 0 else '') + '\r')
@@ -325,26 +329,18 @@ def task_monitor(REDFISH_OBJ, task_uri):
             if task_state in RUNNING_TASK_STATE:
                 if task_state != current_state:
                     current_state = task_state
-                    print('Task state is %s, wait a minute' % current_state)
+                    logger.info('Task state is %s, wait a minute' % current_state)
                     continue
                 else:
                     flush(percent)
             elif task_state.startswith("Downloading"):
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                sys.stdout.write(task_state + '\r')
-                sys.stdout.flush()
+                logger.info('%s', task_state)
                 continue
             elif task_state.startswith("Update"):
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                sys.stdout.write(task_state + '\r')
-                sys.stdout.flush()
+                logger.info('%s', task_state)
                 continue
             elif task_state in END_TASK_STATE:
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                print("End of the task")
+                logger.info("End of the task")
                 result = {'ret':True, 'task_state':task_state, 'msg': ' Messages: %s' %str(messages) if messages != [] else '', 'job_url':job_url}
                 return result
             else:
@@ -381,13 +377,11 @@ def job_monitor(REDFISH_OBJ, job_uri):
             if job_state in RUNNING_JOB_STATE:
                 if job_state != current_state:
                     current_state = job_state
-                    print('Job state is %s, wait a minute' % current_state)
+                    logger.info('Job state is %s, wait a minute' % current_state)
                     continue
                 else:
                     flush(percent)
             elif job_state in END_JOB_STATE:
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
                 result = {'ret':True, 'job_state':job_state, 'msg': ' Messages: %s' %str(messages) if messages != [] else '', "percent": percent}
                 return result
             else:
@@ -455,6 +449,7 @@ def add_parameter():
 
     # Get the user specify parameter from the command line
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["image"] = args.image
     parameter_info["targets"] = args.targets
     parameter_info['fsprotocol'] = args.fsprotocol
@@ -495,7 +490,7 @@ if __name__ == '__main__':
         applytime = parameter_info['applytime']
         imageurl = parameter_info['imageurl']
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Update firmware result and check result
@@ -504,5 +499,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

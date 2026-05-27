@@ -25,6 +25,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def get_schema(ip, login_account, login_password, schema_prefix):
     """Get schema information
@@ -49,7 +54,7 @@ def get_schema(ip, login_account, login_password, schema_prefix):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -120,7 +125,7 @@ def get_schema(ip, login_account, login_password, schema_prefix):
         result['ret'] = True
         result['entries'] = schema_uri_info
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout of the current session
@@ -137,6 +142,7 @@ def add_parameter():
     argget.add_argument('--schema', type=str, required=True, help="Input the schema prefix get this schema uri or input the 'all' get all schema list")
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info['schemaprefix'] = args.schema
     return parameter_info
 
@@ -159,5 +165,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

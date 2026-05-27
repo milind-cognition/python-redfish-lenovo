@@ -20,11 +20,16 @@
 ###
 
 import sys
+import logging
 import redfish
 import json
 import traceback
 import lenovo_utils as utils
 import datetime
+
+
+logger = logging.getLogger(__name__)
+
 
 def send_test_event(ip, login_account, login_password,eventid,message,severity):
     """Send test event
@@ -60,7 +65,7 @@ def send_test_event(ip, login_account, login_password,eventid,message,severity):
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     # Get ServiceBase resource
@@ -197,7 +202,7 @@ def send_test_event(ip, login_account, login_password,eventid,message,severity):
                 '/redfish/v1', response_base_url.status, error_message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Exception msg %s" % e}
         return result
     finally:
@@ -222,6 +227,7 @@ Example:
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["eventid"] = args.eventid
     parameter_info["message"] = args.message
     parameter_info["severity"] = args.severity
@@ -245,5 +251,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + "\n")
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

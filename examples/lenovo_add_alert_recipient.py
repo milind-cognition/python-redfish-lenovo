@@ -25,6 +25,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def lenovo_add_alert_recipient(ip, login_account, login_password, setting_dict):
     """update bmc user global settings 
@@ -50,7 +55,7 @@ def lenovo_add_alert_recipient(ip, login_account, login_password, setting_dict):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -111,7 +116,7 @@ def lenovo_add_alert_recipient(ip, login_account, login_password, setting_dict):
             return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret':False, 'msg':"Error message %s" % repr(e)}
         return result
     finally:
@@ -171,6 +176,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
 
 
     all_critical_events = ['CriticalTemperatureThresholdExceeded', 'CriticalVoltageThresholdExceeded', 'CriticalPowerFailure', \
@@ -256,7 +262,7 @@ if __name__ == '__main__':
 
     # check the parameters user specified
     if not parameter_info["recipient_setting_dict"]:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # add one alert recipient   
@@ -265,6 +271,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

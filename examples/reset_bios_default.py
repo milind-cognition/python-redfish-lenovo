@@ -20,13 +20,16 @@
 ###
 
 
-
 import sys
 import json
 import time
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def reset_bios_default(ip, login_account, login_password, system_id):
@@ -51,7 +54,7 @@ def reset_bios_default(ip, login_account, login_password, system_id):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -120,7 +123,7 @@ def reset_bios_default(ip, login_account, login_password, system_id):
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (bios_url, response_bios_url.status, error_message)}
                 return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout of the current session
@@ -152,14 +155,12 @@ def task_monitor(REDFISH_OBJ, task_uri):
             if task_state in RUNNING_TASK_STATE:
                 if task_state != current_state:
                     current_state = task_state
-                    print("Task state is %s, wait a minute" %current_state)
+                    logger.info("Task state is %s, wait a minute" %current_state)
                     continue
                 else:
                     flush(percent)
             elif task_state in END_TASK_STATE:
-                sys.stdout.write(' ' * 100 + '\r')
-                sys.stdout.flush()
-                print("End of the task")
+                logger.info("End of the task")
                 result = {'ret':True, 'task_state':task_state, 'msg': ' Messages: %s' %str(messages) if messages != [] else ''}
                 return result
             else:
@@ -175,8 +176,8 @@ def task_monitor(REDFISH_OBJ, task_uri):
 
 
 def flush(percent):
-    list = ['|', '\\', '-', '/']
-    for i in list:
+    indicators = ['|', '\\', '-', '/']
+    for i in indicators:
         sys.stdout.write(' ' * 100 + '\r')
         sys.stdout.flush()
         sys.stdout.write(i + (('          PercentComplete: %d' %percent) if percent > 0 else '') + '\r')
@@ -189,6 +190,7 @@ if __name__ == '__main__':
     argget = utils.create_common_parameter_list()
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     
     # Get connection info from the parameters user specified
     ip = parameter_info['ip']
@@ -202,5 +204,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

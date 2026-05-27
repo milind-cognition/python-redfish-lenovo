@@ -28,6 +28,10 @@ import lenovo_utils as utils
 import time
 import os
 from urllib.parse import urlparse
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip, fsport, fsusername, fspassword, fsdir, logtype="Debuglog", exporturl=None):
@@ -79,7 +83,7 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                                          password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -302,7 +306,7 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
             return result
         else:
             # Check collect result via returned task uri
-            print("Start downloading ffdc files and may need to wait a few minutes...")
+            logger.info("Start downloading ffdc files and may need to wait a few minutes...")
             task_state = ''
             messages = []
             while True:
@@ -333,14 +337,14 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                             if download_sign:
                                 ffdc_file_name = os.getcwd() + os.sep + download_uri.split('/')[-1]
                                 time_end = time.time()    
-                                print('time cost: %.2f' %(time_end-time_start)+'s')
+                                logger.info('time cost: %.2f' %(time_end-time_start)+'s')
                                 result = {'ret': True, 'msg':  "The FFDC data is saved as %s." %(ffdc_file_name)}
                             else:
                                 result = {'ret': False, 'msg':  "The FFDC data download failed."}
                             break
                         elif fsprotocol:
                             time_end = time.time()
-                            print('time cost: %.2f' %(time_end-time_start)+'s')
+                            logger.info('time cost: %.2f' %(time_end-time_start)+'s')
                             if fsprotocol.lower() not in export_uri:
                                 export_uri = fsprotocol.lower() + "://" + export_uri
                             if download_uri:
@@ -369,7 +373,7 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                 REDFISH_OBJ.delete(task_uri, None)
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         try:
@@ -394,7 +398,7 @@ def check_parameter(fsprotocol, fsip, fsport, fsdir, fsusername, fspassword, exp
             if url.path:
                 fsdir = url.path
         except Exception as e:
-            traceback.print_exc()
+            logger.exception("An error occurred")
             return {'ret':False,'msg': "Please check if the exporturl is correct.\nerror_message: %s" % (e)}
     export_info = (fsprotocol,fsport,fsdir,fsip,fsusername,fspassword)
     return {'ret': True, 'msg':"Analysis successful", 'export_info': export_info}
@@ -437,7 +441,7 @@ def download_ffdc(ip, login_account, login_password, download_uri):
             x_auth_token = response_session_uri.headers['X-Auth-Token']
             location_uri = response_session_uri.headers['Location']
         else:
-            print("error_code:%s" %response_session_uri.status_code)
+            logger.error("error_code:%s", response_session_uri.status_code)
             return
 
         jsonHeader = {"X-Auth-Token":x_auth_token, "Content-Type":"application/json"}
@@ -453,10 +457,10 @@ def download_ffdc(ip, login_account, login_password, download_uri):
                 f.write(response_download_uri.content)
                 download_sign = True
         else:
-            print("response manaegr uri Error code %s" %response_download_uri.status_code)
+            logger.error("response manager uri Error code %s", response_download_uri.status_code)
     except Exception as e:
-        traceback.print_exc()
-        print(e)
+        logger.exception("An error occurred")
+        logger.error(e)
     finally:
         # Delete session
         delete_session_uri = "https://" + ip + location_uri
@@ -513,6 +517,7 @@ Example of SFTP:
 
     # Get the user specify parameter from the command line
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info['fsprotocol'] = args.fsprotocol
     parameter_info['fsip'] = args.fsip
     parameter_info['fsport'] = args.fsport
@@ -555,5 +560,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

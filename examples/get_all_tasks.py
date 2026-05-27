@@ -24,6 +24,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def get_all_tasks(ip, login_account, login_password):
     """Get all tasks
@@ -48,7 +53,7 @@ def get_all_tasks(ip, login_account, login_password):
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -103,7 +108,7 @@ def get_all_tasks(ip, login_account, login_password):
                 '/redfish/v1', response_base_url.status, error_message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Exception msg %s" % e}
         return result
     finally:
@@ -117,6 +122,7 @@ if __name__ == '__main__':
     argget = utils.create_common_parameter_list()
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
 
     # Get connection info from the parameters user specified
     ip = parameter_info['ip']
@@ -129,5 +135,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

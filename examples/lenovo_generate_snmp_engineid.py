@@ -20,12 +20,15 @@
 ###
 
 
-
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_generate_snmp_engineid(ip, login_account, login_password, system_id):
@@ -50,7 +53,7 @@ def lenovo_generate_snmp_engineid(ip, login_account, login_password, system_id):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
@@ -109,6 +112,7 @@ def add_parameter():
     argget = utils.create_common_parameter_list()
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     return parameter_info
 
 
@@ -128,6 +132,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['data'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

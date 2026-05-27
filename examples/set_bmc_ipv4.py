@@ -22,9 +22,13 @@
 
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, static_gateway, static_mask):
@@ -55,7 +59,7 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
 
@@ -224,6 +228,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["dhcpenabled"] = args.dhcpenabled
     if args.dhcpenabled == "0":
         parameter_info["staticip"] = args.staticip
@@ -252,6 +257,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

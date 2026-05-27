@@ -25,6 +25,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def set_server_asset_tag(ip, login_account, login_password, system_id, asset_tag):
@@ -51,7 +55,7 @@ def set_server_asset_tag(ip, login_account, login_password, system_id, asset_tag
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     try:
@@ -87,7 +91,7 @@ def set_server_asset_tag(ip, login_account, login_password, system_id, asset_tag
                 result = {'ret': False, 'msg': "Url '%s' patch failed. response Error code %s \nerror_message: %s" % (
                     system_url, response_asset_tag.status, error_message)}
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % e}
     finally:
         # Logout of the current session
@@ -109,6 +113,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info['asset_tag'] = args.assettag
     return parameter_info
 
@@ -127,7 +132,7 @@ if __name__ == '__main__':
     try:
         asset_tag = parameter_info['asset_tag']
     except:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Set server asset tag result and check result
@@ -136,5 +141,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

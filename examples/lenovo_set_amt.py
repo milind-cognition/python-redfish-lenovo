@@ -20,12 +20,15 @@
 ###
 
 
-
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_set_amt(ip, login_account, login_password, system_id, enable_amt):
@@ -52,7 +55,7 @@ def lenovo_set_amt(ip, login_account, login_password, system_id, enable_amt):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
 
@@ -243,7 +246,7 @@ def lenovo_set_amt(ip, login_account, login_password, system_id, enable_amt):
                     pending_url, response_pending_url.status, error_message)}
                 return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "error_message: %s" % (e)}
     finally:
         # Logout of the current session
@@ -264,6 +267,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info['enable_amt'] = args.enable_amt
     return parameter_info
 
@@ -287,5 +291,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

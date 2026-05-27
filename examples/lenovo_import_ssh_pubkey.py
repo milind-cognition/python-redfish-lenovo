@@ -28,6 +28,9 @@ import traceback
 import lenovo_utils as utils
 
 
+logger = logging.getLogger(__name__)
+
+
 def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_command):
     """Import SSH Pubkey    
     :params ip: BMC IP address
@@ -54,7 +57,7 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
                 sshpubkey = file.read()
                 sshpubkey = sshpubkey.split("\n")[0]
             except Exception as e:
-                traceback.print_exc()
+                logger.exception("An error occurred")
                 result = {"ret":False,"msg":"Open file:" + pb_command[key] + " fail,please check your input"}
                 return result
 
@@ -68,7 +71,7 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
         # Login into the server and create a session
         REDFISH_OBJ.login(auth="session")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
 
@@ -186,7 +189,7 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
                 accounts_url, accounts_url_response.status, error_message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error message %s" % e}
     finally:
         # Logout of the current session
@@ -208,6 +211,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["username"] = args.username
     dict_opcommand  = {}
     if args.sshpubkey:
@@ -234,6 +238,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

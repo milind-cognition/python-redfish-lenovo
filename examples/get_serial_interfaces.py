@@ -22,9 +22,13 @@
 
 import sys
 import json
+import logging
 import redfish
 import traceback
 import lenovo_utils as utils
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_serial_interfaces(ip, login_account, login_password, interfaceid):
@@ -50,7 +54,7 @@ def get_serial_interfaces(ip, login_account, login_password, interfaceid):
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
         
@@ -137,7 +141,7 @@ def get_serial_interfaces(ip, login_account, login_password, interfaceid):
         return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Error_message: %s" % repr(e)}
         return result
     finally:
@@ -155,6 +159,7 @@ def add_parameter():
     argget.add_argument('--interfaceid', type=str, default='', help='Serial interface instance id(default to get all serial interfaces)')
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     # Parse the added parameters
     parameter_info['interfaceid'] = args.interfaceid
     return parameter_info
@@ -177,6 +182,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

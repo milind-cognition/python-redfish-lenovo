@@ -24,6 +24,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_ldap_certificate_disable(ip, login_account, login_password, binddn=None, bindpassword=None):
@@ -52,7 +56,7 @@ def lenovo_ldap_certificate_disable(ip, login_account, login_password, binddn=No
     try:
         REDFISH_OBJ.login(auth="session")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -193,7 +197,7 @@ def lenovo_ldap_certificate_disable(ip, login_account, login_password, binddn=No
         return result
 
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': 'exception msg %s' % e}
         return result
     finally:
@@ -215,6 +219,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["binddn"] = args.binddn
     parameter_info["bindpassword"] = args.bindpassword
     return parameter_info
@@ -235,6 +240,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

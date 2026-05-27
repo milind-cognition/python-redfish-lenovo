@@ -24,6 +24,10 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def lenovo_callhome_setting(ip, login_account, login_password, callhomesetting_dict, httpproxy_dict, machine_dict):
@@ -54,7 +58,7 @@ def lenovo_callhome_setting(ip, login_account, login_password, callhomesetting_d
     try:
         REDFISH_OBJ.login(auth="session")
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
 
@@ -207,6 +211,7 @@ def add_parameter():
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     
     callhomesetting_dict = {}
     if args.CountryCode is not None:
@@ -291,7 +296,7 @@ if __name__ == '__main__':
 
     # check the parameters user specified
     if not parameter_info["callhomesetting_dict"] and not parameter_info["httpproxy_dict"] and not parameter_info["machine_dict"]:
-        sys.stderr.write("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
+        logger.error("Please run the command 'python %s -h' to view the help info" % sys.argv[0])
         sys.exit(1)
 
     # Set callhome and check result   
@@ -300,6 +305,6 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)
 

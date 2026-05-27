@@ -24,6 +24,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def add_event_subscriptions(ip, login_account, login_password, destination, subscribe_type='Event', context='', protocol='Redfish'):
     """Add event subscriptions
@@ -55,7 +60,7 @@ def add_event_subscriptions(ip, login_account, login_password, destination, subs
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     # Get ServiceBase resource
@@ -192,7 +197,7 @@ def add_event_subscriptions(ip, login_account, login_password, destination, subs
                 '/redfish/v1', response_base_url.status, error_message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Exception msg %s" % e}
         return result
     finally:
@@ -226,6 +231,7 @@ Example:
     add_helpmessage(argget)
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
     parameter_info["destination"] = args.destination
     parameter_info["subscribe_type"] = args.subscribe_type
     parameter_info["context"] = args.context
@@ -251,5 +257,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['msg'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

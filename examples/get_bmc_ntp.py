@@ -24,6 +24,11 @@ import redfish
 import json
 import traceback
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 def get_bmc_ntp(ip, login_account, login_password):
     """Get bmc ntp
@@ -48,7 +53,7 @@ def get_bmc_ntp(ip, login_account, login_password):
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     # Get ServiceBase resource
@@ -96,7 +101,7 @@ def get_bmc_ntp(ip, login_account, login_password):
                 managers_url, response_managers_url.status, error_message)}
             return result
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("An error occurred")
         result = {'ret': False, 'msg': 'exception msg %s' % e}
         return result
     finally:
@@ -111,6 +116,7 @@ if __name__ == '__main__':
     argget = utils.create_common_parameter_list()
     args = argget.parse_args()
     parameter_info = utils.parse_parameter(args)
+    utils.setup_logging()
 
     # Get connection info from the parameters user specified
     ip = parameter_info['ip']
@@ -123,5 +129,5 @@ if __name__ == '__main__':
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
         sys.exit(1)

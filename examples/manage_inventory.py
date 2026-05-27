@@ -24,6 +24,10 @@ import sys, os
 import redfish
 import json
 import lenovo_utils as utils
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 def create_parameter(supported_subcmd_list):
@@ -116,7 +120,7 @@ def subcmd_getsystem_main(args, parameter_info):
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2))
     else:
-        sys.stderr.write(result['msg'])
+        logger.error(result['msg'])
 
 
 def subcmd_getcpu_main(args, parameter_info):
@@ -129,7 +133,7 @@ def subcmd_getcpu_main(args, parameter_info):
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2))
     else:
-        sys.stderr.write(result['msg'])
+        logger.error(result['msg'])
 
 
 def subcmd_getmemory_main(args, parameter_info):
@@ -142,7 +146,7 @@ def subcmd_getmemory_main(args, parameter_info):
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2))
     else:
-        sys.stderr.write(result['msg'])
+        logger.error(result['msg'])
 
 
 def subcmd_getstorage_main(args, parameter_info):
@@ -155,7 +159,7 @@ def subcmd_getstorage_main(args, parameter_info):
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2))
     else:
-        sys.stderr.write(result['msg'])
+        logger.error(result['msg'])
 
 
 def subcmd_getnic_main(args, parameter_info):
@@ -168,7 +172,7 @@ def subcmd_getnic_main(args, parameter_info):
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2))
     else:
-        sys.stderr.write(result['msg'])
+        logger.error(result['msg'])
 
 
 def subcmd_getpsu_main(args, parameter_info):
@@ -181,7 +185,7 @@ def subcmd_getpsu_main(args, parameter_info):
         del result['ret']
         sys.stdout.write(json.dumps(result['entry_details'], sort_keys=True, indent=2))
     else:
-        sys.stderr.write(result['msg'])
+        logger.error(result['msg'])
 
 
 def subcmd_getbmc_main(args, parameter_info):
@@ -194,7 +198,7 @@ def subcmd_getbmc_main(args, parameter_info):
         del result['ret']
         sys.stdout.write(json.dumps(result['entries'], sort_keys=True, indent=2) + '\n')
     else:
-        sys.stderr.write(result['msg'] + '\n')
+        logger.error(result['msg'])
 
 
 if __name__ == '__main__':
@@ -202,6 +206,7 @@ if __name__ == '__main__':
     subcmd_list = ['getinventories', 'getsystem', 'getcpu', 'getmemory', 'getstorage', 'getnic', 'getpsu', 'getbmc']
     parsed_args = create_parameter(subcmd_list)
     parsed_parameter_info = utils.parse_parameter(parsed_args)
+    utils.setup_logging()
     
     # Call related function to perform sub command
     if 'func' in parsed_args and parsed_args.func:
@@ -210,5 +215,5 @@ if __name__ == '__main__':
         else:
             parsed_args.func(parsed_args, parsed_parameter_info)
     else:
-        sys.stderr.write('error: too few arguments. use -h to get help information')
+        logger.error('error: too few arguments. use -h to get help information')
         sys.exit(1)
