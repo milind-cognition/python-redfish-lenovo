@@ -1,0 +1,37 @@
+[project]
+name = "python-redfish-lenovo"
+version = "1.0.0"
+description = "Sample Python scripts for using the Redfish API on Lenovo servers"
+requires-python = ">=3.8"
+license = {text = "Apache-2.0"}
+dependencies = [
+    "redfish",
+    "configparser",
+    "requests",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["examples", "tests"]
+addopts = [
+    "-v",
+    "--tb=short",
+    "--strict-markers",
+]
+markers = [
+    "unit: Unit tests that don't require network access",
+]
+
+[tool.coverage.run]
+source = ["examples"]
+omit = ["examples/config.ini"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 0
