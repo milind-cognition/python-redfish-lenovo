@@ -31,12 +31,8 @@ g_CAFILE = ""
 g_timeout = 30
 
 # Set _MAXHEADERS to avoid header over 100 error
-if sys.version_info.major == 2:
-    import httplib
-    httplib._MAXHEADERS = 1000
-else:
-    import http.client
-    http.client._MAXHEADERS = 1000
+import http.client
+http.client._MAXHEADERS = 1000
 
 
 def get_system_url(base_url, system_id, redfish_obj):
