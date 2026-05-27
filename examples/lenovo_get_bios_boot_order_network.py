@@ -40,12 +40,12 @@ def lenovo_get_bios_boot_order_network(ip, login_account, login_password, system
     :returns: returns bios boot order of network inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -55,7 +55,7 @@ def lenovo_get_bios_boot_order_network(ip, login_account, login_password, system
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
@@ -63,7 +63,7 @@ def lenovo_get_bios_boot_order_network(ip, login_account, login_password, system
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status != 200:
+            if response_system_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (system_url, response_system_url.status, error_message)}
                 return result
@@ -71,13 +71,13 @@ def lenovo_get_bios_boot_order_network(ip, login_account, login_password, system
             # Get boot order network info via Oem/Lenovo/BootSettings resource for ThinkSystem servers except SR635/SR655
             if 'Lenovo' in str(response_system_url.dict) and 'BootSettings' in str(response_system_url.dict):
                 # Get the BootSettings url
-                boot_settings_url = response_system_url.dict['Oem']['Lenovo']['BootSettings']['@odata.id']
+                boot_settings_url = response_system_url.dict['Oem']['Lenovo']['BootSettings'][utils.ODATA_ID]
                 response_boot_settings = REDFISH_OBJ.get(boot_settings_url, None)
                 networkbootorder_url = ""
-                if response_boot_settings.status == 200:
+                if response_boot_settings.status == utils.HTTP_OK:
                     for member in response_boot_settings.dict["Members"]:
-                        if "NetworkBootOrder" in member['@odata.id']:
-                            networkbootorder_url = member['@odata.id']
+                        if "NetworkBootOrder" in member[utils.ODATA_ID]:
+                            networkbootorder_url = member[utils.ODATA_ID]
                             break
                 else:
                     error_message = utils.get_extended_error(response_boot_settings)
@@ -89,7 +89,7 @@ def lenovo_get_bios_boot_order_network(ip, login_account, login_password, system
                 # Get the boot order info via boot order recourse
                 if networkbootorder_url != "":
                     response_boot_order = REDFISH_OBJ.get(networkbootorder_url, None)
-                    if response_boot_order.status == 200:
+                    if response_boot_order.status == utils.HTTP_OK:
                         boot_order_next = response_boot_order.dict['BootOrderNext']
                         boot_order_supported = response_boot_order.dict['BootOrderSupported']
                         boot_order_current = response_boot_order.dict['BootOrderCurrent']

@@ -52,9 +52,9 @@ def lenovo_ekms_localcache_setting(ip, login_account, login_password, ekms_local
     result = {}
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -65,18 +65,17 @@ def lenovo_ekms_localcache_setting(ip, login_account, login_password, ekms_local
         return result
 
     # Get /redfish/v1
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-    if response_base_url.status != 200:
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+    if response_base_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-            '/redfish/v1', response_base_url.status, error_message)}
+        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
 
     # Get /redfish/v1/Managers
-    managers_url = response_base_url.dict['Managers']['@odata.id']
+    managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     response_managers_url = REDFISH_OBJ.get(managers_url, None)
-    if response_managers_url.status != 200:
+    if response_managers_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_managers_url)
         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
             managers_url, response_managers_url.status, error_message)}
@@ -86,16 +85,16 @@ def lenovo_ekms_localcache_setting(ip, login_account, login_password, ekms_local
     # Access /redfish/v1/Managers/1 to get SecureKeyLifecycleService url
     eklm_url = None
     for request in response_managers_url.dict['Members']:
-        request_url = request['@odata.id']
+        request_url = request[utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
             REDFISH_OBJ.logout()
             return result
         if 'SecureKeyLifecycleService' in str(response_url.dict):
-            eklm_url = response_url.dict['Oem']['Lenovo']['SecureKeyLifecycleService']['@odata.id']
+            eklm_url = response_url.dict['Oem']['Lenovo']['SecureKeyLifecycleService'][utils.ODATA_ID]
             break
 
     # Return here when EKLM feature is not supported
@@ -106,7 +105,7 @@ def lenovo_ekms_localcache_setting(ip, login_account, login_password, ekms_local
 
     # Access /redfish/v1/Managers/1/Oem/Lenovo/SecureKeyLifecycleService
     response_url = REDFISH_OBJ.get(eklm_url, None)
-    if response_url.status != 200:
+    if response_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_url)
         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
             eklm_url, response_url.status, error_message)}
@@ -123,7 +122,7 @@ def lenovo_ekms_localcache_setting(ip, login_account, login_password, ekms_local
                           "CacheExpirationIntervalHours": cache_expiration_time }
         parameter = {"EKMSLocalCachedKeySettings": cache_setting}
         response_set_cache = REDFISH_OBJ.patch(eklm_url, body=parameter, headers=headers)
-        if response_set_cache.status in [200,204]:
+        if response_set_cache.status in utils.SUCCESS_200_204:
                 result = {'ret': True,
                           'msg': "PATCH command successfully completed. EKMS LocalCachedKeyEnabled has been set to %s, CacheExpirationIntervalHours has been set to %s." % (bool(int(ekms_local_cache_enabled)), cache_expiration_time)}
         else:

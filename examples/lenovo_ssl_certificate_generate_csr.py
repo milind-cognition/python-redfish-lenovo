@@ -54,9 +54,9 @@ def lenovo_ssl_certificate_generate_csr(ip, login_account, login_password, forma
     result = {}
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -68,25 +68,24 @@ def lenovo_ssl_certificate_generate_csr(ip, login_account, login_password, forma
 
     try:
         # Get response_base_url
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         # Use standard API /redfish/v1/CertificateService/CertificateLocations first
         if 'CertificateService' in response_base_url.dict:
-            request_url = response_base_url.dict['CertificateService']['@odata.id']
+            request_url = response_base_url.dict['CertificateService'][utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     request_url, response_url.status, error_message)}
                 return result
             if 'Actions' in response_url.dict and '#CertificateService.GenerateCSR' in response_url.dict['Actions']:
                 target_url = response_url.dict['Actions']['#CertificateService.GenerateCSR']['target']
-                request_body = {'CertificateCollection':{'@odata.id':'/redfish/v1/Managers/1/NetworkProtocol/HTTPS/Certificates'}}
+                request_body = {'CertificateCollection':{utils.ODATA_ID: utils.REDFISH_API_PREFIX + '/Managers/1/NetworkProtocol/HTTPS/Certificates'}}
                 request_body['KeyUsage'] = ['DigitalSignature']
                 request_body['Country'] = Country
                 request_body['City'] = Locality
@@ -131,18 +130,18 @@ def lenovo_ssl_certificate_generate_csr(ip, login_account, login_password, forma
                 return result
 
         # Use Oem API /redfish/v1/Managers/1/Oem/Lenovo/Security
-        managers_url = response_base_url.dict['Managers']['@odata.id']
+        managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status != 200:
+        if response_managers_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_managers_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 managers_url, response_managers_url.status, error_message)}
             return result
         for request in response_managers_url.dict['Members']:
             # Access /redfish/v1/Managers/1
-            request_url = request['@odata.id']
+            request_url = request[utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     request_url, response_url.status, error_message)}
@@ -158,7 +157,7 @@ def lenovo_ssl_certificate_generate_csr(ip, login_account, login_password, forma
                 continue
 
             # Set target url for GenerateCSR
-            security_url = response_url.dict["Oem"]["Lenovo"]["Security"]['@odata.id']
+            security_url = response_url.dict["Oem"]["Lenovo"]["Security"][utils.ODATA_ID]
             target_url = security_url + "/Actions/LenovoSecurityService.GenerateCSR"
 
             # Create request body for GenerateCSR

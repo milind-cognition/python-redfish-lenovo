@@ -40,9 +40,9 @@ def get_fw_inventory(ip, login_account, login_password):
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -52,25 +52,25 @@ def get_fw_inventory(ip, login_account, login_password):
 
     fw_version = []
     # Get ServiceRoot resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_update_service_url
-    if response_base_url.status == 200:
-        update_service_url = response_base_url.dict['UpdateService']['@odata.id']
+    if response_base_url.status == utils.HTTP_OK:
+        update_service_url = response_base_url.dict['UpdateService'][utils.ODATA_ID]
     else:
         result = {'ret': False, 'msg': "response base url Error code %s" % response_base_url.status}
         REDFISH_OBJ.logout()
         return result
 
     response_update_service_url = REDFISH_OBJ.get(update_service_url, None)
-    if response_update_service_url.status == 200:
-        firmware_inventory_url = response_update_service_url.dict['FirmwareInventory']['@odata.id']
+    if response_update_service_url.status == utils.HTTP_OK:
+        firmware_inventory_url = response_update_service_url.dict['FirmwareInventory'][utils.ODATA_ID]
         response_firmware_url = REDFISH_OBJ.get(firmware_inventory_url, None)
-        if response_firmware_url.status == 200:
+        if response_firmware_url.status == utils.HTTP_OK:
             for firmware_url in response_firmware_url.dict["Members"]:
-                firmware_version_url = firmware_url['@odata.id']
+                firmware_version_url = firmware_url[utils.ODATA_ID]
                 firmware_list = firmware_version_url.split("/")
                 response_firmware_version = REDFISH_OBJ.get(firmware_version_url, None)
-                if response_firmware_version.status == 200:
+                if response_firmware_version.status == utils.HTTP_OK:
                     fw = {}
                     for property in ['Version', 'SoftwareId', 'Description', 'Status']:
                         if property in response_firmware_version.dict:

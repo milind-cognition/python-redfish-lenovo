@@ -40,12 +40,12 @@ def get_secure_boot_status(ip, login_account, login_password, system_id):
     :returns: returns secure boot status when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -55,7 +55,7 @@ def get_secure_boot_status(ip, login_account, login_password, system_id):
 
     # GET the ComputerSystem resource
     secure_details = []
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -63,7 +63,7 @@ def get_secure_boot_status(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status != 200:
+        if response_system_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_system_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                 system_url, response_system_url.status, error_message)}
@@ -73,10 +73,10 @@ def get_secure_boot_status(ip, login_account, login_password, system_id):
         if 'SecureBoot' not in response_system_url.dict:
             continue
 
-        secure_boot_url = response_system_url.dict['SecureBoot']['@odata.id']    
+        secure_boot_url = response_system_url.dict['SecureBoot'][utils.ODATA_ID]    
         # Get the secure boot url resource
         response_secure_boot_url = REDFISH_OBJ.get(secure_boot_url, None)
-        if response_secure_boot_url.status == 200:
+        if response_secure_boot_url.status == utils.HTTP_OK:
             secure = {}
             secure_boot_enable = response_secure_boot_url.dict["SecureBootEnable"]
             secure_boot_mode = response_secure_boot_url.dict["SecureBootMode"]

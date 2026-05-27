@@ -43,12 +43,12 @@ def set_networkprotocol(ip, login_account, login_password, service, enabled, por
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -59,24 +59,23 @@ def set_networkprotocol(ip, login_account, login_password, service, enabled, por
         return result
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            managers_url = response_base_url.dict['Managers']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status == 200:
+        if response_managers_url.status == utils.HTTP_OK:
             for request in response_managers_url.dict['Members']:
-                request_url = request['@odata.id']
+                request_url = request[utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
                 #Get Network Protocol url from the manager url response
-                if response_url.status == 200:
-                    network_protocol_url = response_url.dict["NetworkProtocol"]['@odata.id']
+                if response_url.status == utils.HTTP_OK:
+                    network_protocol_url = response_url.dict["NetworkProtocol"][utils.ODATA_ID]
                 else:
                     error_message = utils.get_extended_error(response_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
@@ -85,7 +84,7 @@ def set_networkprotocol(ip, login_account, login_password, service, enabled, por
 
                 # get etag to set If-Match precondition
                 response_network_protocol_url = REDFISH_OBJ.get(network_protocol_url, None)
-                if response_network_protocol_url.status != 200:
+                if response_network_protocol_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_network_protocol_url)
                     result = {'ret': False, 'msg': "Url '%s' get failed. response Error code %s \nerror_message: %s" % (
                         network_protocol_url, response_network_protocol_url.status, error_message)}
@@ -108,7 +107,7 @@ def set_networkprotocol(ip, login_account, login_password, service, enabled, por
 
                 # Send Patch Request to Modify Network Port
                 response_network_protocol_url = REDFISH_OBJ.patch(network_protocol_url, body=body, headers=headers)
-                if response_network_protocol_url.status in [200,204]:
+                if response_network_protocol_url.status in utils.SUCCESS_200_204:
                     result = {'ret': True,
                               'msg': "Set BMC service %s successfully" %service}
                     return result

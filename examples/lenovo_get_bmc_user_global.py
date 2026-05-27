@@ -39,28 +39,28 @@ def lenovo_get_bmc_user_global(ip, login_account, login_password):
     result = {}
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
     # Login into the server and create a session
     REDFISH_OBJ.login(auth=utils.g_AUTH)
 
     try:
         # Get response_base_url resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
 
         # Get account service url
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict['AccountService']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
             return result
 
         # Get AccountService resource
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status != 200:
+        if response_account_service_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (account_service_url, response_account_service_url.status, error_message)}
             return result

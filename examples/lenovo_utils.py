@@ -25,18 +25,76 @@ import traceback
 import time
 
 
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+# HTTP Status Codes
+HTTP_OK = 200
+HTTP_CREATED = 201
+HTTP_ACCEPTED = 202
+HTTP_NO_CONTENT = 204
+HTTP_BAD_REQUEST = 400
+HTTP_UNAUTHORIZED = 401
+HTTP_FORBIDDEN = 403
+HTTP_NOT_FOUND = 404
+HTTP_METHOD_NOT_ALLOWED = 405
+HTTP_CONFLICT = 409
+HTTP_INTERNAL_SERVER_ERROR = 500
+HTTP_SERVICE_UNAVAILABLE = 503
+
+# Common success‑status groups used in response checks
+SUCCESS_200_204 = [HTTP_OK, HTTP_NO_CONTENT]
+SUCCESS_200_202_204 = [HTTP_OK, HTTP_ACCEPTED, HTTP_NO_CONTENT]
+SUCCESS_200_201 = [HTTP_OK, HTTP_CREATED]
+SUCCESS_200_202 = [HTTP_OK, HTTP_ACCEPTED]
+SUCCESS_200_201_204 = [HTTP_OK, HTTP_CREATED, HTTP_NO_CONTENT]
+
+# Redfish / OData protocol constants
+REDFISH_API_PREFIX = '/redfish/v1'
+ODATA_ID = '@odata.id'
+ODATA_TYPE = '@odata.type'
+ODATA_COUNT = 'Members@odata.count'
+
+# Content types
+CONTENT_TYPE_JSON = 'application/json'
+CONTENT_TYPE_OCTET_STREAM = 'application/octet-stream'
+
+# Login protocol prefix
+HTTPS_PREFIX = "https://"
+
+# Default configuration values
+DEFAULT_AUTH = "session"
+DEFAULT_CAFILE = ""
+DEFAULT_TIMEOUT = 30
+DEFAULT_CONFIG_FILE = "config.ini"
+DEFAULT_SYSTEM_ID = "None"
+
+# Max HTTP headers
+MAX_HEADERS = 1000
+
+# Task states
+RUNNING_TASK_STATES = ["New", "Pending", "Service", "Starting", "Stopping", "Running", "Cancelling", "Verifying"]
+END_TASK_STATES = ["Cancelled", "Completed", "Exception", "Killed", "Interrupted", "Suspended"]
+
+# Progress display constants
+FLUSH_BUFFER_SIZE = 100
+FLUSH_SLEEP_INTERVAL = 0.1
+
+# ---------------------------------------------------------------------------
+
 # Define global variable
-g_AUTH = "session"
-g_CAFILE = ""
-g_timeout = 30
+g_AUTH = DEFAULT_AUTH
+g_CAFILE = DEFAULT_CAFILE
+g_timeout = DEFAULT_TIMEOUT
 
 # Set _MAXHEADERS to avoid header over 100 error
 if sys.version_info.major == 2:
     import httplib
-    httplib._MAXHEADERS = 1000
+    httplib._MAXHEADERS = MAX_HEADERS
 else:
     import http.client
-    http.client._MAXHEADERS = 1000
+    http.client._MAXHEADERS = MAX_HEADERS
 
 
 def get_system_url(base_url, system_id, redfish_obj):
@@ -51,34 +109,34 @@ def get_system_url(base_url, system_id, redfish_obj):
     """
     # Get ServiceRoot resource
     response_base_url = redfish_obj.get(base_url, None)
-    if response_base_url.status != 200:
+    if response_base_url.status != HTTP_OK:
         raise Exception("%s response code %s, %s" %(base_url, response_base_url.status, str(response_base_url.dict)))
     # Get ComputerSystemCollection resource
-    systems_url = response_base_url.dict["Systems"]["@odata.id"]
+    systems_url = response_base_url.dict["Systems"][ODATA_ID]
     response_systems_url = redfish_obj.get(systems_url, None)
-    if response_systems_url.status != 200:
+    if response_systems_url.status != HTTP_OK:
         raise Exception("%s response code %s, %s" %(systems_url, response_systems_url.status, str(response_systems_url.dict)))
-    count = response_systems_url.dict["Members@odata.count"]
+    count = response_systems_url.dict[ODATA_COUNT]
     Members = response_systems_url.dict["Members"]
     # NOTE: Get the ComputerSystem instance list
     system = []
     if not Members:
         return system
-    if system_id == "None":
+    if system_id == DEFAULT_SYSTEM_ID:
         # Default returns the first instance
-        system_url = response_systems_url.dict["Members"][0]["@odata.id"]
+        system_url = response_systems_url.dict["Members"][0][ODATA_ID]
         system.append(system_url)
         return system
     elif system_id == "all":
         # Return all system list
-        for i in range(response_systems_url.dict['Members@odata.count']):
-            system_url = response_systems_url.dict["Members"][i]["@odata.id"]
+        for i in range(response_systems_url.dict[ODATA_COUNT]):
+            system_url = response_systems_url.dict["Members"][i][ODATA_ID]
             system.append(system_url)
             return system
     else:
         # Return parameters specify the system
         for system_x_url in Members:
-            system_url = system_x_url["@odata.id"]
+            system_url = system_x_url[ODATA_ID]
             if system_id in system_url:
                 system.append(system_url)
                 return system
@@ -89,12 +147,12 @@ def get_system_url(base_url, system_id, redfish_obj):
 def get_system_model(response_base_url, redfish_obj):
     try:
         # Get ComputerSystemCollection resource
-        systems_url = response_base_url.dict["Systems"]["@odata.id"]
+        systems_url = response_base_url.dict["Systems"][ODATA_ID]
         response_systems_url = redfish_obj.get(systems_url, None)
-        if response_systems_url.status != 200:
+        if response_systems_url.status != HTTP_OK:
             raise Exception(
                 "%s response code %s, %s" % (systems_url, response_systems_url.status, str(response_systems_url.dict)))
-        members = response_systems_url.dict["Members"][0]['@odata.id']
+        members = response_systems_url.dict["Members"][0][ODATA_ID]
         response_x_url = redfish_obj.get(members, None)
         model = response_x_url.dict['Model']
         return model
@@ -142,15 +200,15 @@ def read_config(config_file):
             try:
                 config_ini_info['auth'] = cfg.get('ConnectCfg', 'Auth')
             except:
-                config_ini_info['auth'] = 'session'
+                config_ini_info['auth'] = DEFAULT_AUTH
             try:
                 config_ini_info['cafile'] = cfg.get('ConnectCfg', 'Cafile')
             except:
-                config_ini_info['cafile'] = ''
+                config_ini_info['cafile'] = DEFAULT_CAFILE
             try:
                 config_ini_info['timeout'] = int(cfg.get('ConnectCfg', 'Timeout'))
             except:
-                config_ini_info['timeout'] = 30
+                config_ini_info['timeout'] = DEFAULT_TIMEOUT
     except:
         traceback.print_exc()
         sys.stderr.write("Please check the file path is correct")
@@ -174,7 +232,7 @@ def create_common_parameter_list(description_string="This tool can be used to pe
         argget = argparse.ArgumentParser(description=description_fullstring)
     
     # Add connect parameter
-    argget.add_argument('-c', '--config', type=str, default='config.ini', help=('Configuration file(may be overrided by parameters from command line)'))
+    argget.add_argument('-c', '--config', type=str, default=DEFAULT_CONFIG_FILE, help=('Configuration file(may be overrided by parameters from command line)'))
     argget.add_argument('-i', '--ip', type=str, help=('BMC IP address'))
     argget.add_argument('-u', '--user', type=str, help='BMC user name')
     argget.add_argument('-p', '--passwd', type=str, help='BMC user password')
@@ -218,11 +276,11 @@ def parse_parameter(args):
         if parameter_info[key]:
             config_ini_info[key] = parameter_info[key]
     if "sysid" not in config_ini_info:
-        config_ini_info["sysid"] = "None"
+        config_ini_info["sysid"] = DEFAULT_SYSTEM_ID
 
     # Check auth
-    if config_ini_info["auth"] not in ['session', 'basic']:
-        config_ini_info["auth"] = 'session'
+    if config_ini_info["auth"] not in [DEFAULT_AUTH, 'basic']:
+        config_ini_info["auth"] = DEFAULT_AUTH
 
     # Set global variables
     global g_AUTH
@@ -248,24 +306,24 @@ def parse_parameter(args):
 def flush(percent):
     list = ['|', '\\', '-', '/']
     for i in list:
-        sys.stdout.write(' ' * 100 + '\r')
+        sys.stdout.write(' ' * FLUSH_BUFFER_SIZE + '\r')
         sys.stdout.flush()
         sys.stdout.write(i + (('          PercentComplete: %d' %percent) if percent > 0 else '') + '\r')
         sys.stdout.flush()
-        time.sleep(0.1)
+        time.sleep(FLUSH_SLEEP_INTERVAL)
 
 
 def task_monitor(REDFISH_OBJ, task_uri):
     """Monitor task status"""
-    RUNNING_TASK_STATE = ["New", "Pending", "Service", "Starting", "Stopping", "Running", "Cancelling", "Verifying"]
-    END_TASK_STATE = ["Cancelled", "Completed", "Exception", "Killed", "Interrupted", "Suspended"]
+    RUNNING_TASK_STATE = RUNNING_TASK_STATES
+    END_TASK_STATE = END_TASK_STATES
     current_state = ""
     messages = []
     percent = 0
 
     while True:
         response_task_uri = REDFISH_OBJ.get(task_uri, None)
-        if response_task_uri.status == 200:
+        if response_task_uri.status == HTTP_OK:
             task_state = response_task_uri.dict["TaskState"]
             if 'Messages' in response_task_uri.dict:
                 messages = response_task_uri.dict['Messages']
@@ -279,19 +337,19 @@ def task_monitor(REDFISH_OBJ, task_uri):
                 else:
                     flush(percent)
             elif task_state.startswith("Downloading"):
-                sys.stdout.write(' ' * 100 + '\r')
+                sys.stdout.write(' ' * FLUSH_BUFFER_SIZE + '\r')
                 sys.stdout.flush()
                 sys.stdout.write(task_state + '\r')
                 sys.stdout.flush()
                 continue
             elif task_state.startswith("Update"):
-                sys.stdout.write(' ' * 100 + '\r')
+                sys.stdout.write(' ' * FLUSH_BUFFER_SIZE + '\r')
                 sys.stdout.flush()
                 sys.stdout.write(task_state + '\r')
                 sys.stdout.flush()
                 continue
             elif task_state in END_TASK_STATE:
-                sys.stdout.write(' ' * 100 + '\r')
+                sys.stdout.write(' ' * FLUSH_BUFFER_SIZE + '\r')
                 sys.stdout.flush()
                 print("End of the task")
                 result = {'ret': True, 'task_state': task_state,
@@ -304,8 +362,8 @@ def task_monitor(REDFISH_OBJ, task_uri):
                 return result
         else:
             task_state = None
-            if response_task_uri.status == 401:
-                task_state = 401
+            if response_task_uri.status == HTTP_UNAUTHORIZED:
+                task_state = HTTP_UNAUTHORIZED
             message = get_extended_error(response_task_uri)
             result = {'ret': False, 'task_state': task_state,
                       'msg': "Url '%s' response Error code %s, \nError message :%s" % (

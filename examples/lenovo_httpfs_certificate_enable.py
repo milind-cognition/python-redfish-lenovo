@@ -40,9 +40,9 @@ def lenovo_httpfs_certificate_enable(ip, login_account, login_password):
     result = {}
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -54,15 +54,15 @@ def lenovo_httpfs_certificate_enable(ip, login_account, login_password):
 
     try:
         # Get response_base_url
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ('/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
-        update_service_url = response_base_url.dict['UpdateService']['@odata.id']
+        update_service_url = response_base_url.dict['UpdateService'][utils.ODATA_ID]
         response_update_service_url = REDFISH_OBJ.get(update_service_url, None)
-        if response_update_service_url.status != 200:
+        if response_update_service_url.status != utils.HTTP_OK:
             message = utils.get_extended_error(response_update_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (
                 update_service_url, response_update_service_url.status, message)}
@@ -74,7 +74,7 @@ def lenovo_httpfs_certificate_enable(ip, login_account, login_password):
 
             enable_body = {"VerifyRemoteServerCertificate": True}
             response_enable_verify = REDFISH_OBJ.patch(update_service_url, body=enable_body)
-            if response_enable_verify.status == 200:
+            if response_enable_verify.status == utils.HTTP_OK:
                 result = {'ret': True, 'msg': "HTTPS certificate security is enabled."
                                               "Note that in order to enable SSL, a valid SSL certificate must first be in place and at least one SSL client trusted certificate must be imported."}
                 return result

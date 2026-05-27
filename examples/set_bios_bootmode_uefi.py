@@ -39,12 +39,12 @@ def set_bios_bootmode_uefi(ip, login_account, login_password, system_id):
     :returns: returns set bios bootmode uefi result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -53,7 +53,7 @@ def set_bios_bootmode_uefi(ip, login_account, login_password, system_id):
         return result
 
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -61,16 +61,16 @@ def set_bios_bootmode_uefi(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status != 200:
+        if response_system_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_system_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (system_url, response_system_url.status, error_message)}
             REDFISH_OBJ.logout()
             return result
         else:
             # Get the bios resource
-            bios_url = response_system_url.dict['Bios']['@odata.id']
+            bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
             response_bios_url = REDFISH_OBJ.get(bios_url, None)
-            if response_bios_url.status != 200:
+            if response_bios_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_bios_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (bios_url, response_bios_url.status, error_message)}
                 REDFISH_OBJ.logout()
@@ -101,9 +101,9 @@ def set_bios_bootmode_uefi(ip, login_account, login_password, system_id):
                 # Get boot mode setting guide from bios registry
                 WarningText = None
                 ValueName = None
-                bios_registry_url = "/redfish/v1/Registries/" + response_bios_url.dict['AttributeRegistry']
+                bios_registry_url = utils.REDFISH_API_PREFIX + "/Registries/" + response_bios_url.dict['AttributeRegistry']
                 response_bios_registry_url = REDFISH_OBJ.get(bios_registry_url, None)
-                if response_bios_registry_url.status == 200:
+                if response_bios_registry_url.status == utils.HTTP_OK:
                     locations = response_bios_registry_url.dict['Location']
                     bios_regjson_url = None
                     for location in locations:
@@ -112,7 +112,7 @@ def set_bios_bootmode_uefi(ip, login_account, login_password, system_id):
                             break
                     if bios_regjson_url:
                         response_bios_regjson_url = REDFISH_OBJ.get(bios_regjson_url, None)
-                        if response_bios_regjson_url.status == 200:
+                        if response_bios_regjson_url.status == utils.HTTP_OK:
                             regattributes = response_bios_regjson_url.dict['RegistryEntries']['Attributes']
                             for regattribute in regattributes:
                                 if regattribute['AttributeName'] == attribute_bootmode:
@@ -130,17 +130,17 @@ def set_bios_bootmode_uefi(ip, login_account, login_password, system_id):
                 # Perform patch to set
                 if ValueName == None:
                     ValueName = "UEFIMode"
-                pending_url = response_bios_url.dict['@Redfish.Settings']['SettingsObject']['@odata.id']
+                pending_url = response_bios_url.dict['@Redfish.Settings']['SettingsObject'][utils.ODATA_ID]
                 parameter = {attribute_bootmode: ValueName}
                 attribute = {"Attributes": parameter}
                 headers = {"If-Match": '*'}
                 response_pending_url = REDFISH_OBJ.patch(pending_url, body=attribute, headers=headers)
-                if response_pending_url.status in [200,204]:
+                if response_pending_url.status in utils.SUCCESS_200_204:
                     if WarningText:
                         result = {'ret': True, 'msg': 'set bios bootmode uefi successful. WarningText: %s'% (WarningText) }
                     else:
                         result = {'ret': True, 'msg': 'set bios bootmode uefi successful'}
-                elif response_pending_url.status == 405:
+                elif response_pending_url.status == utils.HTTP_METHOD_NOT_ALLOWED:
                     result = {'ret': False, 'msg': "Resource not supported"}
                 else:
                     error_message = utils.get_extended_error(response_pending_url)

@@ -45,12 +45,12 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
     :returns: returns set bios attribute result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -60,7 +60,7 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             REDFISH_OBJ.logout()
@@ -68,9 +68,9 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Get the ComputerBios resource
-                bios_url = response_system_url.dict['Bios']['@odata.id']
+                bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
             else:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -79,9 +79,9 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
 
             # Get bios url resource
             response_bios_url = REDFISH_OBJ.get(bios_url, None)
-            if response_bios_url.status == 200:
+            if response_bios_url.status == utils.HTTP_OK:
                 if "SettingsObject" in response_bios_url.dict['@Redfish.Settings'].keys():
-                    pending_url = response_bios_url.dict['@Redfish.Settings']['SettingsObject']['@odata.id']
+                    pending_url = response_bios_url.dict['@Redfish.Settings']['SettingsObject'][utils.ODATA_ID]
                 else:
                     pending_url = bios_url + "/SD"
                 attribute_registry = response_bios_url.dict['AttributeRegistry']
@@ -91,13 +91,13 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
                     bios_url, response_bios_url.status, error_message)}
                 return result
 
-            registry_url = "/redfish/v1/Registries"
+            registry_url = utils.REDFISH_API_PREFIX + "/Registries"
             registry_response = REDFISH_OBJ.get(registry_url, None)
-            if registry_response.status == 200:
+            if registry_response.status == utils.HTTP_OK:
                 members_list = registry_response.dict["Members"]
                 for registry in members_list:
-                    if attribute_registry in registry["@odata.id"]:
-                        bios_registry_url = registry["@odata.id"]
+                    if attribute_registry in registry[utils.ODATA_ID]:
+                        bios_registry_url = registry[utils.ODATA_ID]
             else:
                 error_message = utils.get_extended_error(registry_response)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -105,7 +105,7 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
                 return result
 
             bios_registry_response = REDFISH_OBJ.get(bios_registry_url, None)
-            if bios_registry_response.status == 200:
+            if bios_registry_response.status == utils.HTTP_OK:
                 bios_registry_json_url = bios_registry_response.dict["Location"][0]["Uri"]
             else:
                 error_message = utils.get_extended_error(bios_registry_response)
@@ -114,7 +114,7 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
                 return result
 
             bios_registry_json_response = REDFISH_OBJ.get(bios_registry_json_url, None)
-            if bios_registry_json_response.status == 200:
+            if bios_registry_json_response.status == utils.HTTP_OK:
                 bios_attribute_list = bios_registry_json_response.dict["RegistryEntries"]["Attributes"]
             else:
                 error_message = utils.get_extended_error(bios_registry_json_response)
@@ -152,13 +152,13 @@ def set_bios_attribute(ip, login_account, login_password, system_id, attribute_n
             else:
                 result = {"ret": False, "msg": "This bios attribute '%s' not supported on this platform" % attribute_name}
                 return result
-            headers = {"If-Match": "*", "Content-Type": "application/json"}
+            headers = {"If-Match": "*", "Content-Type": utils.CONTENT_TYPE_JSON}
             response_pending_url = REDFISH_OBJ.patch(pending_url, headers = headers, body=attribute)
-            if response_pending_url.status in [200,204]:
+            if response_pending_url.status in utils.SUCCESS_200_204:
                 result = {'ret': True, 'msg': '%s set Successful'% attribute_name }
-            elif response_pending_url.status == 400:
+            elif response_pending_url.status == utils.HTTP_BAD_REQUEST:
                 result = {'ret': False, 'msg': 'Not supported on this platform'}
-            elif response_pending_url.status == 405:
+            elif response_pending_url.status == utils.HTTP_METHOD_NOT_ALLOWED:
                 result = {'ret': False, 'msg': "Resource not supported"}
             else:
                 error_message = utils.get_extended_error(response_pending_url)

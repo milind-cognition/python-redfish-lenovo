@@ -44,12 +44,12 @@ def add_event_subscriptions(ip, login_account, login_password, destination, subs
         :returns: returns Add event subscriptions result when succeeded or error message when failed
         """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -61,25 +61,25 @@ def add_event_subscriptions(ip, login_account, login_password, destination, subs
     # Get ServiceBase resource
     try:
         # Get /redfish/v1
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status == 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
             # Get /redfish/v1/EventService
-            event_url = response_base_url.dict["EventService"]["@odata.id"]
+            event_url = response_base_url.dict["EventService"][utils.ODATA_ID]
             response_event_url = REDFISH_OBJ.get(event_url,None)
-            if response_event_url.status == 200:
+            if response_event_url.status == utils.HTTP_OK:
                 # Check EventService Version
                 EventService_Version = 130 #default version v1_3_0
-                EventService_Type = response_event_url.dict["@odata.type"]
+                EventService_Type = response_event_url.dict[utils.ODATA_TYPE]
                 EventService_Type = EventService_Type.split('.')[-2]
                 if EventService_Type.startswith('v'):
                     EventService_Version = int(EventService_Type.replace('v','').replace('_',''))
 
                 # Get /redfish/v1/EventService/Subscriptions
-                subscriptions_url = response_event_url.dict["Subscriptions"]["@odata.id"]
+                subscriptions_url = response_event_url.dict["Subscriptions"][utils.ODATA_ID]
                 response_subscriptions_url = REDFISH_OBJ.get(subscriptions_url, None)
-                if response_subscriptions_url.status == 200:
+                if response_subscriptions_url.status == utils.HTTP_OK:
                     # Construct hearders and body to do post
-                    headers = {"Content-Type": "application/json"}
+                    headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
                     if EventService_Version >= 160 and protocol == 'SMTP':
                         if '@' not in destination:
                             result = {'ret': False, 'msg': 'mail address %s is invalid, please correct it first.' %destination}
@@ -160,12 +160,12 @@ def add_event_subscriptions(ip, login_account, login_password, destination, subs
 
                     # Perform post to create new subscription
                     response_add_subscriptions = REDFISH_OBJ.post(subscriptions_url,body=parameter, headers=headers)
-                    if response_add_subscriptions.status == 200:
-                        rt_link = login_host + "/" + response_add_subscriptions.dict["@odata.id"]
+                    if response_add_subscriptions.status == utils.HTTP_OK:
+                        rt_link = login_host + "/" + response_add_subscriptions.dict[utils.ODATA_ID]
                         id = rt_link.split("/")[-1]
                         result = {"ret": True, "msg": "Add event subscriptions successfully,subscription id is " + id + ",subscription's link is:" + rt_link}
                         return result
-                    elif response_add_subscriptions.status == 201:
+                    elif response_add_subscriptions.status == utils.HTTP_CREATED:
                         location = response_add_subscriptions.getheader("Location")
                         rt_link = login_host + location
                         id = rt_link.split("/")[-1]
@@ -188,8 +188,7 @@ def add_event_subscriptions(ip, login_account, login_password, destination, subs
                 return result
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
     except Exception as e:
         traceback.print_exc()

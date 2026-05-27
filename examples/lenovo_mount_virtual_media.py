@@ -65,13 +65,13 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
     :returns: returns mount media iso result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     # Login into the server
     try:
         # Connect using the address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth="basic")
     except:
         traceback.print_exc()
@@ -91,18 +91,18 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
             fsprotocol = fsprotocol.capitalize()
         
         # Get ServiceRoot resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
 
         # Get response_account_service_url
-        if response_base_url.status == 200:
+        if response_base_url.status == utils.HTTP_OK:
             root_virtual_media_urls = []
             model = utils.get_system_model(response_base_url, REDFISH_OBJ)
-            root_virtual_media_urls.append(response_base_url.dict['Systems']['@odata.id'])
-            root_virtual_media_urls.append(response_base_url.dict['Managers']['@odata.id'])
+            root_virtual_media_urls.append(response_base_url.dict['Systems'][utils.ODATA_ID])
+            root_virtual_media_urls.append(response_base_url.dict['Managers'][utils.ODATA_ID])
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': " Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
-            response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': " Url '%s' response Error code %s \nerror_message: %s" % (
+            utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
 
@@ -110,24 +110,24 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
         response_manager_url = ''
         for root_url in root_virtual_media_urls:
             response_root_url = REDFISH_OBJ.get(root_url, None)
-            if response_root_url.status != 200:
+            if response_root_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_root_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                     root_url, response_root_url.status, error_message)}
                 return result
             # Get instance url form manager resource or system resource instance
-            count = response_root_url.dict['Members@odata.count']
+            count = response_root_url.dict[utils.ODATA_COUNT]
             for i in range(count):
-                manager_url = response_root_url.dict['Members'][i]['@odata.id']
+                manager_url = response_root_url.dict['Members'][i][utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(manager_url, None)
-                if response_url.status != 200:
+                if response_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                         manager_url, response_url.status, error_message)}
                     return result
                 # Get the virtual media url from the manager response or system response
                 if "VirtualMedia" in response_url.dict:
-                    virtual_media_url = response_url.dict['VirtualMedia']['@odata.id']
+                    virtual_media_url = response_url.dict['VirtualMedia'][utils.ODATA_ID]
                 # Get manager response
                 if "Oem" in response_url.dict:
                     response_manager_url = response_url
@@ -160,7 +160,7 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
                 if MediaStatus != "Enabled":
                     body = {"RMediaState": "Enable"}
                     response_enable_url = REDFISH_OBJ.post(Enable_Media_url, body=body)
-                    if response_enable_url.status in [200, 201, 204]:
+                    if response_enable_url.status in utils.SUCCESS_200_201_204:
                         time.sleep(10)
                         print("Enable remote media support")
                     else:
@@ -191,7 +191,7 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
             if MediaStatus != "Enabled":
                 body = {"RMediaState": "Enable"}
                 response_enable_url = REDFISH_OBJ.post(Enable_Media_url, body=body)
-                if response_enable_url.status in [200, 201, 204]:
+                if response_enable_url.status in utils.SUCCESS_200_201_204:
                     time.sleep(10)
                     print('Enable remote media support')
                 else:
@@ -204,13 +204,13 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
             if CdInstance != 4:
                 body = {"CDInstance": 4}
                 response = REDFISH_OBJ.post(CdInstance_url, body=body)
-                if response.status in [200, 201, 204]:
+                if response.status in utils.SUCCESS_200_201_204:
                     sys.stdout.write("The RMedia will be restart, wait a moment...")
                     secs = 180
                     while secs:
                         flush()
                         secs -= 1
-                elif response.status == 400:
+                elif response.status == utils.HTTP_BAD_REQUEST:
                     result = {'ret': False, 'msg': "Stop all the active media redirections and Re-execute the script"}
                     return result
                 else:
@@ -221,7 +221,7 @@ def lenovo_mount_virtual_media(ip, login_account, login_password, image, mountty
 
         # Get the mount virtual media list
         response_virtual_media = REDFISH_OBJ.get(virtual_media_url, None)
-        if response_virtual_media.status == 200:
+        if response_virtual_media.status == utils.HTTP_OK:
             members_list = response_virtual_media.dict["Members"]
         else:
             error_message = utils.get_extended_error(response_virtual_media)
@@ -294,10 +294,10 @@ def mount_virtual_media_from_cd(REDFISH_OBJ, members_list, protocol, fsip, fspor
         return result
 
     for members in members_list:
-        members_url = members["@odata.id"]
+        members_url = members[utils.ODATA_ID]
         # Get the mount image name from the members response resource
         response_members = REDFISH_OBJ.get(members_url, None)
-        if response_members.status == 200:
+        if response_members.status == utils.HTTP_OK:
             image_name = response_members.dict["ImageName"]
             insert_media_url = response_members.dict["Actions"]["#VirtualMedia.InsertMedia"]["target"]
         else:
@@ -313,11 +313,11 @@ def mount_virtual_media_from_cd(REDFISH_OBJ, members_list, protocol, fsip, fspor
             else:
                 body = {"Image": image_uri, "TransferProtocolType": protocol.upper(), "UserName": fsusername, "Password": fspassword}
             response = REDFISH_OBJ.post(insert_media_url, body=body)
-            if response.status in [200, 201, 204]:
+            if response.status in utils.SUCCESS_200_201_204:
                 result = {'ret': True, 'msg': "'%s' mount successfully" % image}
                 return result
-            elif response.status == 202:
-                task_uri = response.dict['@odata.id']
+            elif response.status == utils.HTTP_ACCEPTED:
+                task_uri = response.dict[utils.ODATA_ID]
                 result = utils.task_monitor(REDFISH_OBJ, task_uri)
                 # Delete the task when the task state is completed without any warning
                 severity = ''
@@ -353,12 +353,12 @@ def mount_virtual_media(REDFISH_OBJ, members_list, protocol, fsip, fsport, fsdir
     """
     # Get the members url from the members list
     for members in members_list:
-        members_url = members["@odata.id"]
+        members_url = members[utils.ODATA_ID]
         if members_url.split('/')[-1].startswith("EXT"):
 
             # Get the mount image name from the members response resource
             response_members = REDFISH_OBJ.get(members_url, None)
-            if response_members.status == 200:
+            if response_members.status == utils.HTTP_OK:
                 image_name = response_members.dict["ImageName"]
             else:
                 error_message = utils.get_extended_error(response_members)
@@ -395,7 +395,7 @@ def mount_virtual_media(REDFISH_OBJ, members_list, protocol, fsip, fsport, fsdir
                 if protocol == "https" and fsusername and fspassword:
                     safe_https = True
                 response = REDFISH_OBJ.patch(members_url, body=body)
-                if response.status in [200, 201, 204]:
+                if response.status in utils.SUCCESS_200_201_204:
                     result = {'ret': True, 'msg': "'%s' mount successfully." % image}
                     if protocol == "https":
                         try:
@@ -426,7 +426,7 @@ def mount_virtual_media_from_rdoc(REDFISH_OBJ, remotecontrol_url, remotemap_url,
     """
     # Upload the mount image via file server
     response_remotecontrol_url = REDFISH_OBJ.get(remotecontrol_url, None)
-    if response_remotecontrol_url.status == 200:
+    if response_remotecontrol_url.status == utils.HTTP_OK:
         # Get AllowableValues of protocol
         allow_protocols = response_remotecontrol_url.dict['Actions']['#LenovoRemoteControlService.UploadFromURL']['Type@Redfish.AllowableValues']
         if fsprotocol not in allow_protocols:
@@ -441,7 +441,7 @@ def mount_virtual_media_from_rdoc(REDFISH_OBJ, remotecontrol_url, remotemap_url,
             body["Username"] = fsusername
             body["Password"] = fspassword
         response_upload_url = REDFISH_OBJ.post(upload_url, body=body)
-        if response_upload_url.status in [200, 201, 204]:
+        if response_upload_url.status in utils.SUCCESS_200_201_204:
             print("Upload media iso successful, next will mount media iso...")
         else:
             if fsprotocol.lower() == "https":
@@ -458,12 +458,12 @@ def mount_virtual_media_from_rdoc(REDFISH_OBJ, remotecontrol_url, remotemap_url,
 
     # Mount the virtual media
     response_remotemap_url = REDFISH_OBJ.get(remotemap_url, None)
-    if response_remotemap_url.status == 200:
+    if response_remotemap_url.status == utils.HTTP_OK:
         # Get mount image url form remote map resource instance
         mount_image_url = response_remotemap_url.dict['Actions']['#LenovoRemoteMapService.Mount']['target']
 
         response_mount_image = REDFISH_OBJ.post(mount_image_url, body={})
-        if response_mount_image.status in [200, 201, 204]:
+        if response_mount_image.status in utils.SUCCESS_200_201_204:
             image = source_url.split('/')[-1]
             result = {'ret': True, 'msg': "'%s' mount successfully" % image}
             return result
@@ -485,10 +485,10 @@ def mount_virtual_media_from_network(REDFISH_OBJ, remotemap_url, image, fsip, fs
     This function can work on 18D version of XCC and license is "Lenovo XClarity Controller Enterprise".
     """
     response_remotemap_url = REDFISH_OBJ.get(remotemap_url, None)
-    if response_remotemap_url.status == 200:
+    if response_remotemap_url.status == utils.HTTP_OK:
         # Get MountImages url from remote map resource instance
-        images_member_url = response_remotemap_url.dict['MountImages']['@odata.id']
-        headers = {"Content-Type": "application/json"}
+        images_member_url = response_remotemap_url.dict['MountImages'][utils.ODATA_ID]
+        headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
 
         # Build request body for add images member
         body = {}
@@ -513,7 +513,7 @@ def mount_virtual_media_from_network(REDFISH_OBJ, remotemap_url, image, fsip, fs
 
         # Add image member
         response_images_member = REDFISH_OBJ.post(images_member_url, headers=headers, body=body)
-        if response_images_member.status in [200, 201, 204]:
+        if response_images_member.status in utils.SUCCESS_200_201_204:
             print("Add image member successful.")
         else:
             error_message = utils.get_extended_error(response_images_member)
@@ -524,7 +524,7 @@ def mount_virtual_media_from_network(REDFISH_OBJ, remotemap_url, image, fsip, fs
         # Get mount image url form remote map resource instance
         mount_image_url = response_remotemap_url.dict['Actions']['#LenovoRemoteMapService.Mount']['target']
         response_mount_image = REDFISH_OBJ.post(mount_image_url, body={})
-        if response_mount_image.status in [200, 201, 204]:
+        if response_mount_image.status in utils.SUCCESS_200_201_204:
             result = {'ret': True, 'msg': "'%s' mount successfully" % image}
             return result
         else:
@@ -541,10 +541,10 @@ def mount_virtual_media_from_network(REDFISH_OBJ, remotemap_url, image, fsip, fs
 
 def mount_virtual_media_from_rdoc_bhs(REDFISH_OBJ, members_list, protocol, fsip, fsport, fsdir, image, writeprotocol, fsusername=None, fspassword=None):
     for members in members_list:
-        members_url = members["@odata.id"]
+        members_url = members[utils.ODATA_ID]
         if members_url.split('/')[-1].startswith("RDOC"):
             response_members = REDFISH_OBJ.get(members_url, None)
-            if response_members.status == 200:
+            if response_members.status == utils.HTTP_OK:
                 image_name = response_members.dict["ImageName"]
                 mount_image_url = response_members.dict['Actions']['#VirtualMedia.InsertMedia']['target']
             else:
@@ -563,7 +563,7 @@ def mount_virtual_media_from_rdoc_bhs(REDFISH_OBJ, members_list, protocol, fsip,
                     body = {"Image": image_uri,
                             "UserName": fsusername, "Password": fspassword, "WriteProtected": bool(writeprotocol)}
                 response = REDFISH_OBJ.post(mount_image_url, body=body)
-                if response.status in [200, 201, 204]:
+                if response.status in utils.SUCCESS_200_201_204:
                     result = {'ret': True, 'msg': "'%s' mount successfully." % image}
                     if protocol == "https":
                         try:
@@ -573,8 +573,8 @@ def mount_virtual_media_from_rdoc_bhs(REDFISH_OBJ, members_list, protocol, fsip,
                         result = {'ret': True, 'msg': "'%s' mount successfully. %s" %
                                                       (image, message)}
                     return result
-                elif response.status == 202:
-                    task_uri = response.dict['@odata.id']
+                elif response.status == utils.HTTP_ACCEPTED:
+                    task_uri = response.dict[utils.ODATA_ID]
                     result = utils.task_monitor(REDFISH_OBJ, task_uri)
                     # Delete the task when the task state is completed without any warning
                     severity = ''

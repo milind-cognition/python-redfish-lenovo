@@ -40,9 +40,9 @@ def get_metric_definition_report(ip, login_account, login_password):
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -51,31 +51,31 @@ def get_metric_definition_report(ip, login_account, login_password):
         return result
 
     # Get ServiceRoot resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_telemetry_service_url
-    if response_base_url.status == 200:
+    if response_base_url.status == utils.HTTP_OK:
         if 'TelemetryService' in response_base_url.dict:
-            telemetry_service_url = response_base_url.dict['TelemetryService']['@odata.id']
+            telemetry_service_url = response_base_url.dict['TelemetryService'][utils.ODATA_ID]
         else:
             result = {'ret': False, 'msg': "TelemetryService is not supported"}
             REDFISH_OBJ.logout()
             return result
     else:
-        result = {'ret': False, 'msg': "Access url /redfish/v1 failed. Error code %s" % response_base_url.status}
+        result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % response_base_url.status}
         REDFISH_OBJ.logout()
         return result
 
     response_telemetry_service_url = REDFISH_OBJ.get(telemetry_service_url, None)
-    if response_telemetry_service_url.status != 200:
+    if response_telemetry_service_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (telemetry_service_url, response_telemetry_service_url.status)}
         REDFISH_OBJ.logout()
         return result
 
     metric_inventory = {}
     # Get MetricDefinition collection
-    metric_collection_url = response_telemetry_service_url.dict['MetricDefinitions']['@odata.id']
+    metric_collection_url = response_telemetry_service_url.dict['MetricDefinitions'][utils.ODATA_ID]
     response_metric_collection_url = REDFISH_OBJ.get(metric_collection_url, None)
-    if response_metric_collection_url.status != 200:
+    if response_metric_collection_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (metric_collection_url, response_metric_collection_url.status)}
         REDFISH_OBJ.logout()
         return result
@@ -83,10 +83,10 @@ def get_metric_definition_report(ip, login_account, login_password):
     # Get each MetricDefinition
     metric_definitons = []
     for metric_member in response_metric_collection_url.dict["Members"]:
-        metric_url = metric_member['@odata.id']
+        metric_url = metric_member[utils.ODATA_ID]
         metric_list = metric_url.split("/")
         response_metric_url = REDFISH_OBJ.get(metric_url, None)
-        if response_metric_url.status == 200:
+        if response_metric_url.status == utils.HTTP_OK:
             metric_detail = {}
             for property in response_metric_url.dict:
                 if property not in ["Description","@odata.context","@odata.id","@odata.type","@odata.etag", "Links", "Actions", "RelatedItem"]:
@@ -100,9 +100,9 @@ def get_metric_definition_report(ip, login_account, login_password):
             return result
 
     # Get MetricReports collection
-    metric_collection_url = response_telemetry_service_url.dict['MetricReports']['@odata.id']
+    metric_collection_url = response_telemetry_service_url.dict['MetricReports'][utils.ODATA_ID]
     response_metric_collection_url = REDFISH_OBJ.get(metric_collection_url, None)
-    if response_metric_collection_url.status != 200:
+    if response_metric_collection_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (metric_collection_url, response_metric_collection_url.status)}
         REDFISH_OBJ.logout()
         return result
@@ -110,10 +110,10 @@ def get_metric_definition_report(ip, login_account, login_password):
     # Get each MetricReport
     metric_reports = []
     for metric_member in response_metric_collection_url.dict["Members"]:
-        metric_url = metric_member['@odata.id']
+        metric_url = metric_member[utils.ODATA_ID]
         metric_list = metric_url.split("/")
         response_metric_url = REDFISH_OBJ.get(metric_url, None)
-        if response_metric_url.status == 200:
+        if response_metric_url.status == utils.HTTP_OK:
             metric_detail = {}
             for property in response_metric_url.dict:
                 if property not in ["Description","@odata.context","@odata.id","@odata.type","@odata.etag", "Links", "Actions", "RelatedItem"]:

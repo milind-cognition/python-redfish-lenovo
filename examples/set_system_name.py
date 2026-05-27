@@ -40,12 +40,12 @@ def set_system_name(ip, login_account, login_password, system_name):
     """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -56,22 +56,21 @@ def set_system_name(ip, login_account, login_password, system_name):
         return result
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            chassis_url = response_base_url.dict['Chassis']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            chassis_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
         response_chassis_url = REDFISH_OBJ.get(chassis_url, None)
-        if response_chassis_url.status == 200:
+        if response_chassis_url.status == utils.HTTP_OK:
             #get system name
             for request in response_chassis_url.dict['Members']:
-                request_url = request['@odata.id']
+                request_url = request[utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
-                if response_url.status == 200:
+                if response_url.status == utils.HTTP_OK:
                     # if chassis is not normal skip it
                     if len(response_chassis_url.dict['Members']) > 1 and ("Links" not in response_url.dict or
                             "ComputerSystems" not in response_url.dict["Links"]):
@@ -90,7 +89,7 @@ def set_system_name(ip, login_account, login_password, system_name):
 
                 # Send Patch Request to Modify System Name
                 response_system_name_url = REDFISH_OBJ.patch(request_url, body=body, headers=headers)
-                if response_system_name_url.status in [200, 204]:
+                if response_system_name_url.status in utils.SUCCESS_200_204:
                     result = {'ret': True,
                               'msg': "Set system name %s successfully" % system_name}
                     return result

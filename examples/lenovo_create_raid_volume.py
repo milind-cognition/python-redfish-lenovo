@@ -62,12 +62,12 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
     :returns: returns storage inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -77,7 +77,7 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
     storage_details = []
 
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -87,7 +87,7 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status != 200:
+        if response_system_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response_system_url Error code %s" % response_system_url.status}
             REDFISH_OBJ.logout()
             return result
@@ -100,14 +100,14 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
             flag_sr645_sr665 = True
 
         # GET the Storage resources from the ComputerSystem resource
-        storage_url = response_system_url.dict["Storage"]["@odata.id"]
+        storage_url = response_system_url.dict["Storage"][utils.ODATA_ID]
         response_storage_url = REDFISH_OBJ.get(storage_url, None)
-        if response_storage_url.status != 200:
+        if response_storage_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response storage url Error code %s" % response_storage_url.status}
             REDFISH_OBJ.logout()
             return result
 
-        storage_count = response_storage_url.dict["Members@odata.count"]
+        storage_count = response_storage_url.dict[utils.ODATA_COUNT]
         if storage_count == 0:
             continue #skip the invalid ComputeSystem that has no storage resource
 
@@ -122,9 +122,9 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
         support_drive_slots = []
         available_storage_pools_url = []
         for raid_index in range(0, storage_count):
-            storage_x_url = response_storage_url.dict["Members"][raid_index]["@odata.id"]
+            storage_x_url = response_storage_url.dict["Members"][raid_index][utils.ODATA_ID]
             response_storage_x_url = REDFISH_OBJ.get(storage_x_url, None)
-            if response_storage_x_url.status != 200:
+            if response_storage_x_url.status != utils.HTTP_OK:
                 result = {'ret': False, 'msg': "response_storage_x_url code %s" % response_storage_x_url.status}
                 REDFISH_OBJ.logout()
                 return result
@@ -132,12 +132,12 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
             Storage_id = response_storage_x_url.dict["Id"]
             Name = response_storage_x_url.dict["Name"]
             drive_num = len(response_storage_x_url.dict["Drives"])
-            volumes_url = response_storage_x_url.dict["Volumes"]["@odata.id"]
-            storagePools_url = response_storage_x_url.dict["StoragePools"]["@odata.id"]
+            volumes_url = response_storage_x_url.dict["Volumes"][utils.ODATA_ID]
+            storagePools_url = response_storage_x_url.dict["StoragePools"][utils.ODATA_ID]
 
             for drive in response_storage_x_url.dict["Drives"]:
-                if "/" in drive["@odata.id"]:
-                    drive_slotname = drive["@odata.id"].split("/")[-1]
+                if "/" in drive[utils.ODATA_ID]:
+                    drive_slotname = drive[utils.ODATA_ID].split("/")[-1]
                     if "_" in drive_slotname:
                         drive_slot = drive_slotname.split("_")[-1]
                         support_drive_slots.append(drive_slot)
@@ -147,7 +147,7 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
             list_raid_drive_urls.extend(response_storage_x_url.dict["Drives"])
 
             response_volumes_url = REDFISH_OBJ.get(volumes_url, None)
-            if response_volumes_url.status != 200:
+            if response_volumes_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_volumes_url)
                 result = {'ret': False,
                           'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
@@ -212,7 +212,7 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
             return result
 
         # USE POST to create a volume
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
         parameter = { 
              "Name":volume_name,
              "RAIDType":raid_type,
@@ -276,9 +276,9 @@ def lenovo_create_raid_volume(ip, login_account, login_password, system_id, raid
 
 def post_volume(REDFISH_OBJ, target_raid_volumes_url, login_host, body, headers):
     response_create_volume = REDFISH_OBJ.post(target_raid_volumes_url,body=body, headers=headers)
-    if response_create_volume.status in [200, 201, 204]:
+    if response_create_volume.status in utils.SUCCESS_200_201_204:
         try:
-            rt_link = login_host + "/" + response_create_volume.dict["@odata.id"]
+            rt_link = login_host + "/" + response_create_volume.dict[utils.ODATA_ID]
             id = rt_link.split("/")[-1]
             result = {"ret":True,"msg":"Create volume successfully, volume id is " + id + ", volume 's link is:" + rt_link}
         except:
@@ -300,7 +300,7 @@ def check_free_capacity(list_raid_storagePools_urls, raid_index, volume_capacity
     storagepools_url = list_raid_storagePools_urls[raid_index]
     available_storagepools_url = []
     response_pools_url = REDFISH_OBJ.get(storagepools_url, None)
-    if response_pools_url.status != 200:
+    if response_pools_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_pools_url)
         result = {'ret': False,
                 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
@@ -309,11 +309,11 @@ def check_free_capacity(list_raid_storagePools_urls, raid_index, volume_capacity
         return result
     
     providing_drives_slots = []
-    storagepool_count = response_pools_url.dict["Members@odata.count"]
+    storagepool_count = response_pools_url.dict[utils.ODATA_COUNT]
     for pool_index in range(0, storagepool_count):
-        storagepool_x_url = response_pools_url.dict["Members"][pool_index]["@odata.id"]
+        storagepool_x_url = response_pools_url.dict["Members"][pool_index][utils.ODATA_ID]
         response_storagepool_x_url = REDFISH_OBJ.get(storagepool_x_url, None)
-        if response_storagepool_x_url.status != 200:
+        if response_storagepool_x_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response_storagepool_x_url code %s" % response_storagepool_x_url.status}
             REDFISH_OBJ.logout()
             return result
@@ -322,17 +322,17 @@ def check_free_capacity(list_raid_storagePools_urls, raid_index, volume_capacity
                 capacitysource_count = response_storagepool_x_url.dict["CapacitySources@odata.count"]
                 for capacity_index in range(0, capacitysource_count):
                     if "ProvidingDrives" in response_storagepool_x_url.dict["CapacitySources"][capacity_index]:
-                        capacitysource_x_url = response_storagepool_x_url.dict["CapacitySources"][capacity_index]["ProvidingDrives"]["@odata.id"]
+                        capacitysource_x_url = response_storagepool_x_url.dict["CapacitySources"][capacity_index]["ProvidingDrives"][utils.ODATA_ID]
                         response_capacitysource_x_url = REDFISH_OBJ.get(capacitysource_x_url, None)
-                        if response_capacitysource_x_url.status != 200:
+                        if response_capacitysource_x_url.status != utils.HTTP_OK:
                             result = {'ret': False, 'msg': "response_capacitysource_x_url code %s" % response_capacitysource_x_url.status}
                             REDFISH_OBJ.logout()
                             return result
                         if "Members" in response_capacitysource_x_url.dict:
                             for drive_index in range(0, len(response_capacitysource_x_url.dict["Members"])):
                                 drive = response_capacitysource_x_url.dict["Members"][drive_index]
-                                if "/" in drive["@odata.id"]:
-                                    drive_slotname = drive["@odata.id"].split("/")[-1]
+                                if "/" in drive[utils.ODATA_ID]:
+                                    drive_slotname = drive[utils.ODATA_ID].split("/")[-1]
                                     if "_" in drive_slotname:
                                         drive_slot = drive_slotname.split("_")[-1]
                                         providing_drives_slots.append(drive_slot)

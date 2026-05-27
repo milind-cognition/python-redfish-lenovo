@@ -71,12 +71,12 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
         fsdir = fsdir.strip('/')
 
     # Connect using the address, account name, and password
-    login_host = "https://" + ip 
+    login_host = utils.HTTPS_PREFIX + ip 
     try:
         result = {}        
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
         traceback.print_exc()
@@ -87,20 +87,21 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
         task_uri = ""
         location_uri = ""
         # Get ServiceRoot resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1/Managers', None)
+        managers_url = utils.REDFISH_API_PREFIX + "/Managers"
+        response_base_url = REDFISH_OBJ.get(managers_url, None)
         # Get managers collection
-        if response_base_url.status == 200:
+        if response_base_url.status == utils.HTTP_OK:
             managers_list = response_base_url.dict['Members']
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1/Managers' response Error code %s \nerror_message: %s" % (response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (managers_url, response_base_url.status, error_message)}
             return result
 
         # Get manager uri form managers collection
         for i in managers_list:
-            manager_uri = i["@odata.id"]
+            manager_uri = i[utils.ODATA_ID]
             response_manager_uri =  REDFISH_OBJ.get(manager_uri, None)
-            if response_manager_uri.status != 200:
+            if response_manager_uri.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_manager_uri)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (manager_uri, response_manager_uri.status, error_message)}
                 return result
@@ -108,10 +109,10 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
             # Collect service data via /redfish/v1/Managers/1/Oem/Lenovo/ServiceData
             if 'Oem' in response_manager_uri.dict and 'Lenovo' in response_manager_uri.dict['Oem'] and 'ServiceData' in response_manager_uri.dict['Oem']['Lenovo']:
                 # Get servicedata uri via manager uri response resource
-                servicedata_uri = response_manager_uri.dict['Oem']['Lenovo']['ServiceData']['@odata.id']
+                servicedata_uri = response_manager_uri.dict['Oem']['Lenovo']['ServiceData'][utils.ODATA_ID]
                 # Get servicedata resource
                 response_servicedata_uri = REDFISH_OBJ.get(servicedata_uri, None)
-                if response_servicedata_uri.status != 200:
+                if response_servicedata_uri.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_servicedata_uri)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (servicedata_uri, response_servicedata_uri.status, error_message)}
                     return result
@@ -157,11 +158,11 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                             body['Password'] = fspassword
                 time_start=time.time()
                 response_ffdc_data_uri = REDFISH_OBJ.post(ffdc_data_uri, body=body)
-                if response_ffdc_data_uri.status != 202:
+                if response_ffdc_data_uri.status != utils.HTTP_ACCEPTED:
                     error_message = utils.get_extended_error(response_ffdc_data_uri)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (ffdc_data_uri, response_ffdc_data_uri.status, error_message)}
                     return result
-                task_uri = response_ffdc_data_uri.dict['@odata.id']
+                task_uri = response_ffdc_data_uri.dict[utils.ODATA_ID]
 
             # Collect service data via /redfish/v1/Managers/Self/Actions/Oem/Lenovo/DownloadServiceData
             elif '#Manager.DownloadServiceData' in str(response_manager_uri.dict):
@@ -197,30 +198,31 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                 ffdc_data_uri = response_manager_uri.dict['Actions']['Oem']['#Manager.DownloadServiceData']['target']
                 time_start=time.time()
                 response_ffdc_data_uri = REDFISH_OBJ.post(ffdc_data_uri, body=body)
-                if response_ffdc_data_uri.status == 404:
-                    ffdc_data_uri = "/redfish/v1/Managers/Self/Actions/Oem/Lenovo/ServiceData/LenovoServiceData.ExprotFFDCData"
+                if response_ffdc_data_uri.status == utils.HTTP_NOT_FOUND:
+                    ffdc_data_uri = utils.REDFISH_API_PREFIX + "/Managers/Self/Actions/Oem/Lenovo/ServiceData/LenovoServiceData.ExprotFFDCData"
                     response_ffdc_data_uri = REDFISH_OBJ.post(ffdc_data_uri, body=body)
-                if response_ffdc_data_uri.status != 202:
+                if response_ffdc_data_uri.status != utils.HTTP_ACCEPTED:
                     error_message = utils.get_extended_error(response_ffdc_data_uri)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (ffdc_data_uri, response_ffdc_data_uri.status, error_message)}
                     return result
-                task_uri = response_ffdc_data_uri.dict['@odata.id']
+                task_uri = response_ffdc_data_uri.dict[utils.ODATA_ID]
 
         # Get systems resource for V4
         if task_uri == "":
             # Get ServiceRoot resource for V4
-            response_base_url = REDFISH_OBJ.get('/redfish/v1/Systems', None)
+            systems_url = utils.REDFISH_API_PREFIX + "/Systems"
+            response_base_url = REDFISH_OBJ.get(systems_url, None)
             # Get managers collection for V4
-            if response_base_url.status == 200:
+            if response_base_url.status == utils.HTTP_OK:
                 systems_list = response_base_url.dict['Members']
             else:
                 error_message = utils.get_extended_error(response_base_url)
-                result = {'ret': False, 'msg': "Url '/redfish/v1/Systems' response Error code %s \nerror_message: %s" % (response_base_url.status, error_message)}
+                result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (systems_url, response_base_url.status, error_message)}
                 return result
             for i in systems_list:
-                system_uri = i["@odata.id"]
+                system_uri = i[utils.ODATA_ID]
                 response_system_uri = REDFISH_OBJ.get(system_uri, None)
-                if response_system_uri.status != 200:
+                if response_system_uri.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_system_uri)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                     response_system_uri, response_system_uri.status, error_message)}
@@ -228,10 +230,10 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                 # Collect service data via /redfish/v1/Systems/1/LogServices/DiagnosticLog/Actions/LogService.CollectDiagnosticData
                 if 'LogServices' in response_system_uri.dict:
                     # Get servicedata uri via system uri response resource
-                    servicedata_uri = response_system_uri.dict['LogServices']['@odata.id']
+                    servicedata_uri = response_system_uri.dict['LogServices'][utils.ODATA_ID]
                     # Get servicedata resource
                     response_servicedata_uri = REDFISH_OBJ.get(servicedata_uri, None)
-                    if response_servicedata_uri.status != 200:
+                    if response_servicedata_uri.status != utils.HTTP_OK:
                         error_message = utils.get_extended_error(response_servicedata_uri)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                         servicedata_uri, response_servicedata_uri.status, error_message)}
@@ -241,7 +243,7 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                     diagnosticlog_uri = servicedata_uri + "/DiagnosticLog"
                     # Get diagnosticlog resource
                     response_diagnosticlog_uri = REDFISH_OBJ.get(diagnosticlog_uri, None)
-                    if response_diagnosticlog_uri.status != 200:
+                    if response_diagnosticlog_uri.status != utils.HTTP_OK:
                         error_message = utils.get_extended_error(response_diagnosticlog_uri)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                         diagnosticlog_uri, response_diagnosticlog_uri.status, error_message)}
@@ -289,12 +291,12 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                                 body['Password'] = fspassword
                     time_start = time.time()
                     response_ffdc_data_uri = REDFISH_OBJ.post(ffdc_data_uri, body=body)
-                    if response_ffdc_data_uri.status != 200 and response_ffdc_data_uri.status != 202:
+                    if response_ffdc_data_uri.status != utils.HTTP_OK and response_ffdc_data_uri.status != utils.HTTP_ACCEPTED:
                         error_message = utils.get_extended_error(response_ffdc_data_uri)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                         ffdc_data_uri, response_ffdc_data_uri.status, error_message)}
                         return result
-                    task_uri = response_ffdc_data_uri.dict['@odata.id']
+                    task_uri = response_ffdc_data_uri.dict[utils.ODATA_ID]
                     location_uri = response_ffdc_data_uri.dict['Location']
 
         if task_uri == "":
@@ -307,7 +309,7 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
             messages = []
             while True:
                 response_task_uri = REDFISH_OBJ.get(task_uri, None)
-                if response_task_uri.status in [200, 202]:
+                if response_task_uri.status in utils.SUCCESS_200_202:
                     task_state = response_task_uri.dict['TaskState']
                     if 'Messages' in response_task_uri.dict:
                         messages = response_task_uri.dict['Messages']
@@ -318,7 +320,7 @@ def lenovo_export_ffdc_data(ip, login_account, login_password, fsprotocol, fsip,
                         elif location_uri != "":
                             # Get download resource for V4
                             response_location_uri = REDFISH_OBJ.get(location_uri, None)
-                            if response_location_uri.status != 200:
+                            if response_location_uri.status != utils.HTTP_OK:
                                 error_message = utils.get_extended_error(response_location_uri)
                                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                                     location_uri, response_location_uri.status, error_message)}
@@ -424,29 +426,29 @@ def download_ffdc(ip, login_account, login_password, download_uri):
         ip = ip
         username = login_account
         password = login_password
-        download_uri = "https://" + ip + download_uri
+        download_uri = utils.HTTPS_PREFIX + ip + download_uri
         # Get session Id
-        session_uri = "https://" + ip + "/redfish/v1/SessionService/Sessions/"
+        session_uri = utils.HTTPS_PREFIX + ip + utils.REDFISH_API_PREFIX + "/SessionService/Sessions/"
         body = {"UserName":username, "Password":password}
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
         if utils.g_CAFILE is not None and utils.g_CAFILE != "":
             response_session_uri = requests.post(session_uri, data=json.dumps(body), headers = headers, verify=utils.g_CAFILE)
         else:
             response_session_uri = requests.post(session_uri, data=json.dumps(body), headers = headers, verify=False)
-        if response_session_uri.status_code == 201:
+        if response_session_uri.status_code == utils.HTTP_CREATED:
             x_auth_token = response_session_uri.headers['X-Auth-Token']
             location_uri = response_session_uri.headers['Location']
         else:
             print("error_code:%s" %response_session_uri.status_code)
             return
 
-        jsonHeader = {"X-Auth-Token":x_auth_token, "Content-Type":"application/json"}
+        jsonHeader = {"X-Auth-Token":x_auth_token, "Content-Type":utils.CONTENT_TYPE_JSON}
         # Download FFDC file
         if utils.g_CAFILE is not None and utils.g_CAFILE != "":
             response_download_uri = requests.get(download_uri, headers=jsonHeader, verify=utils.g_CAFILE)
         else:
             response_download_uri = requests.get(download_uri, headers=jsonHeader, verify=False)
-        if response_download_uri.status_code == 200:
+        if response_download_uri.status_code == utils.HTTP_OK:
             ffdc_file_name = download_uri.split('/')[-1]
             get_cwd = os.getcwd()
             with open(os.getcwd() + os.sep + ffdc_file_name, 'wb') as f:
@@ -459,13 +461,13 @@ def download_ffdc(ip, login_account, login_password, download_uri):
         print(e)
     finally:
         # Delete session
-        delete_session_uri = "https://" + ip + location_uri
-        jsonHeader = {"X-Auth-Token":x_auth_token, "Content-Type":"application/json"}
+        delete_session_uri = utils.HTTPS_PREFIX + ip + location_uri
+        jsonHeader = {"X-Auth-Token":x_auth_token, "Content-Type":utils.CONTENT_TYPE_JSON}
         if utils.g_CAFILE is not None and utils.g_CAFILE != "":
             response_delete_session = requests.delete(delete_session_uri, headers=jsonHeader, verify=utils.g_CAFILE)
         else:
             response_delete_session = requests.delete(delete_session_uri, headers=jsonHeader, verify=False)
-        if response_delete_session.status_code == 204 and download_sign:
+        if response_delete_session.status_code == utils.HTTP_NO_CONTENT and download_sign:
             temp = True
         return temp
 

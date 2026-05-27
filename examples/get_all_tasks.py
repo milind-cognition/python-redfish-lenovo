@@ -37,12 +37,12 @@ def get_all_tasks(ip, login_account, login_password):
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -54,14 +54,14 @@ def get_all_tasks(ip, login_account, login_password):
 
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status == 200:
-            taskservice_url = response_base_url.dict["Tasks"]["@odata.id"]
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            taskservice_url = response_base_url.dict["Tasks"][utils.ODATA_ID]
             response_taskservice_url = REDFISH_OBJ.get(taskservice_url,None)
-            if response_taskservice_url.status == 200:
-                tasks_url = response_taskservice_url.dict["Tasks"]["@odata.id"]
+            if response_taskservice_url.status == utils.HTTP_OK:
+                tasks_url = response_taskservice_url.dict["Tasks"][utils.ODATA_ID]
                 response_tasks_url = REDFISH_OBJ.get(tasks_url,None)
-                if response_tasks_url.status == 200:
+                if response_tasks_url.status == utils.HTTP_OK:
                     dict_tasks = {}
                     for key in response_tasks_url.dict:
                         if key.startswith("@") or key == "Members@odata.navigationLink" or key == "Members":
@@ -69,9 +69,9 @@ def get_all_tasks(ip, login_account, login_password):
                         dict_tasks[key] = response_tasks_url.dict[key]
                     list_member = []
                     for item in response_tasks_url.dict["Members"]:
-                        sub_url = item["@odata.id"]
+                        sub_url = item[utils.ODATA_ID]
                         sub_url_response = REDFISH_OBJ.get(sub_url,None)
-                        if sub_url_response.status in [200, 202]:
+                        if sub_url_response.status in utils.SUCCESS_200_202:
                             tmpdict = {}
                             for key in sub_url_response.dict:
                                 if key.startswith("@"):
@@ -99,8 +99,7 @@ def get_all_tasks(ip, login_account, login_password):
                 return result
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
     except Exception as e:
         traceback.print_exc()

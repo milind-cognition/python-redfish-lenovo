@@ -37,12 +37,12 @@ def lenovo_set_bmc_config_default(ip, login_account, login_password):
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -52,28 +52,27 @@ def lenovo_set_bmc_config_default(ip, login_account, login_password):
         result = {'ret': False, 'msg': "Please check if the username, password, IP are correct\n"}
         return result
     # Get ServiceBase resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_base_url
-    if response_base_url.status == 200:
-        manager_url = response_base_url.dict['Managers']['@odata.id']
+    if response_base_url.status == utils.HTTP_OK:
+        manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     else:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-            '/redfish/v1', response_base_url.status, error_message)}
+        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
     response_manager_url = REDFISH_OBJ.get(manager_url, None)
-    if response_manager_url.status == 200:
+    if response_manager_url.status == utils.HTTP_OK:
         for request in response_manager_url.dict['Members']:
-            request_url = request['@odata.id']
+            request_url = request[utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status == 200:
+            if response_url.status == utils.HTTP_OK:
                 # check whether standard resetToDefault is supported
                 if 'Actions' in response_url.dict and '#Manager.ResetToDefaults' in response_url.dict['Actions']:
                     reset_default_url = response_url.dict['Actions']['#Manager.ResetToDefaults']['target']
                     reset_body = {'ResetType': 'ResetAll'}
                     response_reset_default_url = REDFISH_OBJ.post(reset_default_url, body=reset_body)
-                    if response_reset_default_url.status == 200 or response_reset_default_url.status == 204:
+                    if response_reset_default_url.status == utils.HTTP_OK or response_reset_default_url.status == utils.HTTP_NO_CONTENT:
                         result = {'ret': True,
                                   'msg': "Reset bmc configuration default successfully"}
                         try:
@@ -99,14 +98,14 @@ def lenovo_set_bmc_config_default(ip, login_account, login_password):
 
                 # get bmc configuratino url
                 oem_resource = response_url.dict['Oem']['Lenovo']
-                config_url = oem_resource['Configuration']['@odata.id']
+                config_url = oem_resource['Configuration'][utils.ODATA_ID]
                 response_config_url = REDFISH_OBJ.get(config_url, None)
-                if response_config_url.status == 200:
+                if response_config_url.status == utils.HTTP_OK:
                     #set bmc configuration default
                     reset_default_url = response_config_url.dict['Actions']['#LenovoConfigurationService.ResetToDefault']['target']
                     reset_body = {}
                     response_reset_default_url = REDFISH_OBJ.post(reset_default_url, body=reset_body)
-                    if response_reset_default_url.status == 200 or response_reset_default_url.status == 204:
+                    if response_reset_default_url.status == utils.HTTP_OK or response_reset_default_url.status == utils.HTTP_NO_CONTENT:
                         result = {'ret': True,
                                   'msg': "Reset bmc configuration default successfully"}
                         try:

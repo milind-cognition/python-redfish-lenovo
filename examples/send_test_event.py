@@ -49,12 +49,12 @@ def send_test_event(ip, login_account, login_password,eventid,message,severity):
                   "msg": "Severity scope in [OK,Warning,Critical],please check your input"}
         return result
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -66,44 +66,44 @@ def send_test_event(ip, login_account, login_password,eventid,message,severity):
     # Get ServiceBase resource
     try:
         # Get /redfish/v1
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status == 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
             # Get /redfish/v1/EventService
-            event_url = response_base_url.dict["EventService"]["@odata.id"]
+            event_url = response_base_url.dict["EventService"][utils.ODATA_ID]
             response_event_url = REDFISH_OBJ.get(event_url,None)
-            registries_url = response_base_url.dict["Registries"]["@odata.id"]
+            registries_url = response_base_url.dict["Registries"][utils.ODATA_ID]
             response_registries_url = REDFISH_OBJ.get(registries_url, None)
-            managers_url = response_base_url.dict["Managers"]["@odata.id"]
+            managers_url = response_base_url.dict["Managers"][utils.ODATA_ID]
             response_managers_url = REDFISH_OBJ.get(managers_url, None)
-            if response_managers_url.status == 200:
-                managers_members = response_managers_url.dict["Members"][0]["@odata.id"]
+            if response_managers_url.status == utils.HTTP_OK:
+                managers_members = response_managers_url.dict["Members"][0][utils.ODATA_ID]
                 response_managers_members = REDFISH_OBJ.get(managers_members, None)
             else:
                 result = {'ret': False, 'msg': "response managers url Error code %s" % response_Managers_url.status}
                 REDFISH_OBJ.logout()
                 return result
-            if response_registries_url.status == 200:
-                messageid_name = response_registries_url.dict['Members@odata.count']
+            if response_registries_url.status == utils.HTTP_OK:
+                messageid_name = response_registries_url.dict[utils.ODATA_COUNT]
             else:
                 result = {'ret': False, 'msg': "response registries url Error code %s" % response_registries_url.status}
                 REDFISH_OBJ.logout()
                 return result
-            if response_event_url.status == 200:
+            if response_event_url.status == utils.HTTP_OK:
                 # Check EventService Version
                 EventService_Version = 130 #default version v1_3_0
-                EventService_Type = response_event_url.dict["@odata.type"]
+                EventService_Type = response_event_url.dict[utils.ODATA_TYPE]
                 EventService_Type = EventService_Type.split('.')[-2]
                 if EventService_Type.startswith('v'):
                     EventService_Version = int(EventService_Type.replace('v','').replace('_',''))
                 # Construct hearders and body to do post
                 target_url = response_event_url.dict["Actions"]["#EventService.SubmitTestEvent"]["target"]
                 timestamp = response_managers_members.dict["DateTime"]
-                headers = {"Content-Type": "application/json"}
+                headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
                 payload = {}
                 if "@Redfish.ActionInfo" in response_event_url.dict["Actions"]["#EventService.SubmitTestEvent"]:
                     actioninfo_url = response_event_url.dict["Actions"]["#EventService.SubmitTestEvent"]["@Redfish.ActionInfo"]
                     response_actioninfo_url = REDFISH_OBJ.get(actioninfo_url, None)
-                    if (response_actioninfo_url.status == 200) and ("Parameters" in response_actioninfo_url.dict):
+                    if (response_actioninfo_url.status == utils.HTTP_OK) and ("Parameters" in response_actioninfo_url.dict):
                         for parameter in response_actioninfo_url.dict["Parameters"]:
                             if ("Required" in parameter) and parameter["Required"]:
                                if parameter["Name"] == "EventId":
@@ -155,20 +155,20 @@ def send_test_event(ip, login_account, login_password,eventid,message,severity):
                     payload["MessageId"] = "Created"
                     payload["Severity"] = severity
                 for i in range(messageid_name):
-                    message_id = response_registries_url.dict["Members"][i]["@odata.id"]
+                    message_id = response_registries_url.dict["Members"][i][utils.ODATA_ID]
                     response_message_id = REDFISH_OBJ.get(message_id, None)
                     if "Base" in response_message_id.dict["Id"]:
                         messageid_prefix = response_message_id.dict["Id"][:-1] + "Created"
                         payload["MessageId"] = messageid_prefix
                 response_send_event = REDFISH_OBJ.post(target_url, headers=headers, body=payload)
-                if response_send_event.status == 200 or response_send_event.status == 204:
+                if response_send_event.status == utils.HTTP_OK or response_send_event.status == utils.HTTP_NO_CONTENT:
                     result = {"ret":True,"msg":"Send event successsfully,event id is " + eventid \
                               + ",EventType:Alert,EventTimestamp:" + timestamp + ",Message:" + message \
                               + ",MessageArgs:[],""MessageId:"+payload["MessageId"]+",Severity:" + severity\
                               + ",OriginOfCondition:" + event_url }
                     return result
-                elif response_send_event.status == 202:
-                    task_uri = response_send_event.dict['@odata.id']
+                elif response_send_event.status == utils.HTTP_ACCEPTED:
+                    task_uri = response_send_event.dict[utils.ODATA_ID]
                     result = utils.task_monitor(REDFISH_OBJ, task_uri)
                     if result["ret"] is True and "Completed" == result["task_state"] and result['msg'] == '':
                         REDFISH_OBJ.delete(task_uri, None)
@@ -193,8 +193,7 @@ def send_test_event(ip, login_account, login_password,eventid,message,severity):
                 return result
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
     except Exception as e:
         traceback.print_exc()

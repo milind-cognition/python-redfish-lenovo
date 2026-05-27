@@ -40,12 +40,12 @@ def get_system_inventory(ip, login_account, login_password, system_id):
     :returns: returns system info when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -59,7 +59,7 @@ def get_system_inventory(ip, login_account, login_password, system_id):
     lenovo_oem_properties = ['FrontPanelUSB', 'SystemStatus', 'NumberOfReboots', 'TotalPowerOnHours']
     system_details = []
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1",system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX,system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -67,7 +67,7 @@ def get_system_inventory(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status == 200:
+        if response_system_url.status == utils.HTTP_OK:
             system = {}
             # Get the system information
             for system_property in system_properties:
@@ -80,10 +80,10 @@ def get_system_inventory(ip, login_account, login_password, system_id):
                         system['Oem']['Lenovo'][oem_property] = response_system_url.dict['Oem']['Lenovo'][oem_property]
 
             # GET System EtherNetInterfaces resources
-            nics_url = response_system_url.dict["EthernetInterfaces"]["@odata.id"]
+            nics_url = response_system_url.dict["EthernetInterfaces"][utils.ODATA_ID]
             response_nics_url = REDFISH_OBJ.get(nics_url, None)
-            if response_nics_url.status == 200:
-                nic_count = response_nics_url.dict["Members@odata.count"]
+            if response_nics_url.status == utils.HTTP_OK:
+                nic_count = response_nics_url.dict[utils.ODATA_COUNT]
             else:
                 result = {'ret': False, 'msg': "response nics url Error code %s" % response_nics_url.status}
                 REDFISH_OBJ.logout()
@@ -92,9 +92,9 @@ def get_system_inventory(ip, login_account, login_password, system_id):
             ethernetinterface = []
             for x in range(0, nic_count):
                 EtherNetInterfaces = {}
-                nic_x_url = response_nics_url.dict["Members"][x]["@odata.id"]
+                nic_x_url = response_nics_url.dict["Members"][x][utils.ODATA_ID]
                 response_nic_x_url = REDFISH_OBJ.get(nic_x_url, None)
-                if response_nic_x_url.status == 200:
+                if response_nic_x_url.status == utils.HTTP_OK:
                     if "PermanentMACAddress" in response_nic_x_url.dict:
                         PermanentMACAddress = response_nic_x_url.dict["PermanentMACAddress"]
                         EtherNetInterfaces['PermanentMACAddress'] = PermanentMACAddress

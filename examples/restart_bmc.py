@@ -37,12 +37,12 @@ def restart_bmc(ip, login_account, login_password):
     :returns: returns restart manager result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://"+ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -51,23 +51,23 @@ def restart_bmc(ip, login_account, login_password):
         return result
     try:
         # GET the managers url from base url resource instance
-        base_url = "/redfish/v1"
+        base_url = utils.REDFISH_API_PREFIX
         response_base_url = REDFISH_OBJ.get(base_url, None)
-        if response_base_url.status == 200:
-            managers_url = response_base_url.dict['Managers']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (response_base_url.status, error_message)}
             return result
 
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status == 200:
-            count = response_managers_url.dict["Members@odata.count"]
+        if response_managers_url.status == utils.HTTP_OK:
+            count = response_managers_url.dict[utils.ODATA_COUNT]
             # Get the manager url from Member list
             for i in range(count):
-                manager_url = response_managers_url.dict['Members'][i]['@odata.id']
+                manager_url = response_managers_url.dict['Members'][i][utils.ODATA_ID]
                 response_manager_url = REDFISH_OBJ.get(manager_url, None)
-                if response_manager_url.status == 200:
+                if response_manager_url.status == utils.HTTP_OK:
                     restart_manager_url = response_manager_url.dict['Actions']['#Manager.Reset']['target']
                     # Build request body and send requests to restart manager
                     body = {}
@@ -75,7 +75,7 @@ def restart_bmc(ip, login_account, login_password):
                     if "@Redfish.ActionInfo" in response_manager_url.dict["Actions"]["#Manager.Reset"]:
                         actioninfo_url = response_manager_url.dict["Actions"]["#Manager.Reset"]["@Redfish.ActionInfo"]
                         response_actioninfo_url = REDFISH_OBJ.get(actioninfo_url, None)
-                        if (response_actioninfo_url.status == 200) and ("Parameters" in response_actioninfo_url.dict):
+                        if (response_actioninfo_url.status == utils.HTTP_OK) and ("Parameters" in response_actioninfo_url.dict):
                             for parameter in response_actioninfo_url.dict["Parameters"]:
                                 if ("Name" in parameter) and ("AllowableValues" in parameter):
                                     body[parameter["Name"]] = parameter["AllowableValues"][0]
@@ -94,12 +94,12 @@ def restart_bmc(ip, login_account, login_password):
                             body = {"Action": "Manager.Reset"}
 
                     # perform post to restart bmc
-                    headers = {"Content-Type":"application/json"}
+                    headers = {"Content-Type":utils.CONTENT_TYPE_JSON}
                     response_restart = REDFISH_OBJ.post(restart_manager_url, headers=headers, body=body)
-                    if response_restart.status in [200, 204]:  
+                    if response_restart.status in utils.SUCCESS_200_204:  
                         result = {'ret': True, 'msg': "Restart BMC Successfully"}
-                    elif response_restart.status == 202:
-                        task_uri = response_restart.dict['@odata.id']
+                    elif response_restart.status == utils.HTTP_ACCEPTED:
+                        task_uri = response_restart.dict[utils.ODATA_ID]
                         result = utils.task_monitor(REDFISH_OBJ, task_uri)
                         # Delete the task when the task state is completed without any warning
                         severity = ''

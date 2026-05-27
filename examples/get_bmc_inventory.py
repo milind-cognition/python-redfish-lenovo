@@ -40,12 +40,12 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
     :returns: returns BMC inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -55,7 +55,7 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
 
     bmc_details = []
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -66,9 +66,9 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
         # Get the manager url
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status == 200:
+        if response_system_url.status == utils.HTTP_OK:
             # GET the Manager resource
-            manager_url = response_system_url.dict["Links"]["ManagedBy"][0]["@odata.id"]
+            manager_url = response_system_url.dict["Links"]["ManagedBy"][0][utils.ODATA_ID]
         else:
             result = {'ret': False, 'msg': "response system url Error code %s" % response_system_url.status}
             REDFISH_OBJ.logout()
@@ -76,7 +76,7 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
 
         # Get the BMC information
         response_manager_url = REDFISH_OBJ.get(manager_url, None)
-        if response_manager_url.status == 200:
+        if response_manager_url.status == utils.HTTP_OK:
             for bmc_property in ['FirmwareVersion', 'Model', 'DateTime', 'DateTimeLocalOffset']:
                 if bmc_property in response_manager_url.dict:
                     bmc_info[bmc_property] = response_manager_url.dict[bmc_property]
@@ -87,9 +87,9 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
 
         # Get Manager NetworkProtocol resource
         if "NetworkProtocol" in response_manager_url.dict:
-            network_protocol_url = response_manager_url.dict["NetworkProtocol"]["@odata.id"]
+            network_protocol_url = response_manager_url.dict["NetworkProtocol"][utils.ODATA_ID]
             response_network_protocol_url = REDFISH_OBJ.get(network_protocol_url, None)
-            if response_network_protocol_url.status == 200:
+            if response_network_protocol_url.status == utils.HTTP_OK:
                 for netprotocol_property in ['FQDN', 'HostName', 'HTTP', 'HTTPS', 'SSH', 'SNMP', 'KVMIP',
                     'IPMI', 'SSDP', 'VirtualMedia']:
                     if netprotocol_property in response_network_protocol_url.dict:
@@ -101,11 +101,11 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
 
         # GET Manager SerialInterfaces resources
         if "SerialInterfaces" in response_manager_url.dict:
-            serial_url = response_manager_url.dict["SerialInterfaces"]["@odata.id"]
+            serial_url = response_manager_url.dict["SerialInterfaces"][utils.ODATA_ID]
             response_serial_url = REDFISH_OBJ.get(serial_url, None)
             serial_count = 0
-            if response_serial_url.status == 200:
-                serial_count = response_serial_url.dict["Members@odata.count"]
+            if response_serial_url.status == utils.HTTP_OK:
+                serial_count = response_serial_url.dict[utils.ODATA_COUNT]
             else:
                 result = {'ret': False, 'msg': "response serial url Error code %s" % response_serial_url.status}
                 REDFISH_OBJ.logout()
@@ -113,9 +113,9 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
             serial_info_list = []
             for x in range (0, serial_count):
                 serial_info = {}
-                serial_x_url = response_serial_url.dict["Members"][x]["@odata.id"]
+                serial_x_url = response_serial_url.dict["Members"][x][utils.ODATA_ID]
                 response_serial_x_url = REDFISH_OBJ.get(serial_x_url, None)
-                if response_serial_x_url.status == 200:
+                if response_serial_x_url.status == utils.HTTP_OK:
                     for serial_property in ['Id', 'BitRate', 'Parity', 'StopBits', 'FlowControl']:
                         if serial_property in response_serial_x_url.dict:
                             serial_info[serial_property] = response_serial_x_url.dict[serial_property]
@@ -128,11 +128,11 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
 
         # GET Manager EthernetInterfaces resources
         if "EthernetInterfaces" in response_manager_url.dict:
-            ethernet_url = response_manager_url.dict["EthernetInterfaces"]["@odata.id"]
+            ethernet_url = response_manager_url.dict["EthernetInterfaces"][utils.ODATA_ID]
             response_ethernet_url = REDFISH_OBJ.get(ethernet_url, None)
             ethernet_count = 0
-            if response_ethernet_url.status == 200:
-                ethernet_count = response_ethernet_url.dict["Members@odata.count"]
+            if response_ethernet_url.status == utils.HTTP_OK:
+                ethernet_count = response_ethernet_url.dict[utils.ODATA_COUNT]
             else:
                 result = {'ret': False, 'msg': "response ethernet url Error code %s" % response_ethernet_url.status}
                 REDFISH_OBJ.logout()
@@ -140,9 +140,9 @@ def get_bmc_inventory(ip, login_account, login_password, system_id):
             ethernet_info_list = []
             for x in range (0, ethernet_count):
                 ethernet_info = {}
-                ethernet_x_url = response_ethernet_url.dict["Members"][x]["@odata.id"]
+                ethernet_x_url = response_ethernet_url.dict["Members"][x][utils.ODATA_ID]
                 response_ethernet_x_url = REDFISH_OBJ.get(ethernet_x_url, None)
-                if response_ethernet_x_url.status == 200:
+                if response_ethernet_x_url.status == utils.HTTP_OK:
                     for property in ['Id', 'Name', 'MACAddress', 'PermanentMACAddress', 'MTUSize', 'FQDN', 
                         'AutoNeg', 'Status', 'InterfaceEnabled', 'SpeedMbps', 'NameServers', 'StaticNameServers',
                         'DHCPv4', 'DHCPv6', 'IPv4Addresses', 'IPv4StaticAddresses', 'IPv6Addresses', 'IPv6StaticAddresses']:

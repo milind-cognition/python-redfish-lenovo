@@ -42,12 +42,12 @@ def reset_secure_boot(ip, login_account, login_password, system_id, reset_keys_t
     :returns: returns set bios attribute result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -57,14 +57,14 @@ def reset_secure_boot(ip, login_account, login_password, system_id, reset_keys_t
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status != 200:
+            if response_system_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
                     system_url, response_system_url.status, error_message)}
@@ -72,9 +72,9 @@ def reset_secure_boot(ip, login_account, login_password, system_id, reset_keys_t
 
             if 'SecureBoot' in response_system_url.dict:
                 # Get the reset secure boot url
-                secure_boot_url = response_system_url.dict['SecureBoot']['@odata.id']
+                secure_boot_url = response_system_url.dict['SecureBoot'][utils.ODATA_ID]
                 response_secure_boot_url = REDFISH_OBJ.get(secure_boot_url, None)
-                if response_secure_boot_url.status != 200:
+                if response_secure_boot_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_secure_boot_url)
                     result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
                         secure_boot_url, response_secure_boot_url.status, error_message)}
@@ -84,7 +84,7 @@ def reset_secure_boot(ip, login_account, login_password, system_id, reset_keys_t
                 reset_action_url = response_secure_boot_url.dict["Actions"]["#SecureBoot.ResetKeys"]["target"]
                 body = {"ResetKeysType": reset_keys_type}
                 response_reset_url = REDFISH_OBJ.post(reset_action_url, body=body)
-                if response_reset_url.status in [200,204]:
+                if response_reset_url.status in utils.SUCCESS_200_204:
                     result = {'ret': True, 'msg': "reset keys successfully"}
                     return result
                 else:

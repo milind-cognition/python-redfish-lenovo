@@ -40,12 +40,12 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
     :returns: returns nic inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -53,18 +53,18 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
     # Get ServiceRoot resource
-    response_base_url = REDFISH_OBJ.get("/redfish/v1", None)
-    if response_base_url.status == 200:
-        chassis_url_list = response_base_url.dict['Chassis']['@odata.id']
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+    if response_base_url.status == utils.HTTP_OK:
+        chassis_url_list = response_base_url.dict['Chassis'][utils.ODATA_ID]
     else:
-        result = {'ret': False, 'msg': "get url %s failed. Error code %s" % ("/redfish/v1", response_base_url.status)}
+        result = {'ret': False, 'msg': "get url %s failed. Error code %s" % (utils.REDFISH_API_PREFIX, response_base_url.status)}
         REDFISH_OBJ.logout()
         return result
 
     # Get Chassis collection
     response_chassis_url_list = REDFISH_OBJ.get(chassis_url_list, None)
-    if response_chassis_url_list.status == 200:
-        chassis_count = response_chassis_url_list.dict['Members@odata.count']
+    if response_chassis_url_list.status == utils.HTTP_OK:
+        chassis_count = response_chassis_url_list.dict[utils.ODATA_COUNT]
     else:
         result = {'ret': False, 'msg': "get url %s failed. Error code %s" % (chassis_url_list, response_chassis_url_list.status)}
         REDFISH_OBJ.logout()
@@ -73,9 +73,9 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
     nic_details = []
     for count in range(chassis_count):
         # GET the Chassis resource
-        chassis_url = response_chassis_url_list.dict['Members'][count]['@odata.id']
+        chassis_url = response_chassis_url_list.dict['Members'][count][utils.ODATA_ID]
         response_chassis_url = REDFISH_OBJ.get(chassis_url, None)
-        if response_chassis_url.status != 200:
+        if response_chassis_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "get url %s failed. Error code %s" % (chassis_url, response_chassis_url.status)}
             REDFISH_OBJ.logout()
             return result
@@ -85,10 +85,10 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
             continue
 
         # GET the NetworkAdapters resource from the Chassis resource
-        nic_adapter_url = response_chassis_url.dict["NetworkAdapters"]["@odata.id"]
+        nic_adapter_url = response_chassis_url.dict["NetworkAdapters"][utils.ODATA_ID]
         response_nic_adapter_url = REDFISH_OBJ.get(nic_adapter_url, None)
-        if response_nic_adapter_url.status == 200:
-            nic_adapter_count = response_nic_adapter_url.dict["Members@odata.count"]
+        if response_nic_adapter_url.status == utils.HTTP_OK:
+            nic_adapter_count = response_nic_adapter_url.dict[utils.ODATA_COUNT]
         else:
             result = {'ret': False,
                       'msg': "get url %s failed. Error code %s" % (nic_adapter_url, response_nic_adapter_url.status)}
@@ -97,9 +97,9 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
 
         for nic in range(0, nic_adapter_count):
             network = {}
-            nic_adapter_x_url = response_nic_adapter_url.dict["Members"][nic]["@odata.id"]
+            nic_adapter_x_url = response_nic_adapter_url.dict["Members"][nic][utils.ODATA_ID]
             response_nic_adapter_x_url = REDFISH_OBJ.get(nic_adapter_x_url, None)
-            if response_nic_adapter_x_url.status != 200:
+            if response_nic_adapter_x_url.status != utils.HTTP_OK:
                 result = {'ret': False,
                           'msg': "get url %s failed. Error code %s" % (nic_adapter_x_url, response_nic_adapter_x_url.status)}
                 REDFISH_OBJ.logout()
@@ -125,9 +125,9 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
                     continue
                 for devfun in controller["Links"]["NetworkDeviceFunctions"]:
                     NIC_Devices = {}
-                    nic_dev_x_url = devfun["@odata.id"]
+                    nic_dev_x_url = devfun[utils.ODATA_ID]
                     response_nic_dev_x_url = REDFISH_OBJ.get(nic_dev_x_url, None)
-                    if response_nic_dev_x_url.status != 200:
+                    if response_nic_dev_x_url.status != utils.HTTP_OK:
                         result = {'ret': False,
                                   'msg': "get url %s failed. Error code %s" % (nic_dev_x_url, response_nic_dev_x_url.status)}
                         REDFISH_OBJ.logout()
@@ -139,9 +139,9 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
 
                     # GET the associated NetworkPort resource
                     if "PhysicalPortAssignment" in response_nic_dev_x_url.dict:
-                        nic_port_x_url = response_nic_dev_x_url.dict["PhysicalPortAssignment"]["@odata.id"]
+                        nic_port_x_url = response_nic_dev_x_url.dict["PhysicalPortAssignment"][utils.ODATA_ID]
                         response_nic_port_x_url = REDFISH_OBJ.get(nic_port_x_url, None)
-                        if response_nic_port_x_url.status == 200:
+                        if response_nic_port_x_url.status == utils.HTTP_OK:
                             Physical_Ports = {}
                             for property in ['PhysicalPortNumber', 'Name', 'ActiveLinkTechnology', 'PortMaximumMTU', 'Status', 'LinkStatus']:
                                 if property in response_nic_port_x_url.dict:
@@ -162,7 +162,7 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
     # if no info got from chassis, get info from /redfish/v1/Systems/{ComputerSystemId}/EthernetInterfaces/{EthernetInterfaceId}
     if len(nic_details) == 0:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             REDFISH_OBJ.logout()
@@ -170,20 +170,20 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Get the EthernetInterfaces url
                 if 'EthernetInterfaces' not in response_system_url.dict:
                     continue
                 else:
-                    nic_adapter_url = response_system_url.dict['EthernetInterfaces']['@odata.id']
+                    nic_adapter_url = response_system_url.dict['EthernetInterfaces'][utils.ODATA_ID]
             else:
                 result = {'ret': False, 'msg': "get url %s failed. Error code %s" % (system_url, response_system_url.status)}
                 REDFISH_OBJ.logout()
                 return result
 
             response_nic_adapter_url = REDFISH_OBJ.get(nic_adapter_url, None)
-            if response_nic_adapter_url.status == 200:
-                nic_adapter_count = response_nic_adapter_url.dict["Members@odata.count"]
+            if response_nic_adapter_url.status == utils.HTTP_OK:
+                nic_adapter_count = response_nic_adapter_url.dict[utils.ODATA_COUNT]
             else:
                 result = {'ret': False,
                           'msg': "get url %s failed. Error code %s" % (nic_adapter_url, response_nic_adapter_url.status)}
@@ -192,9 +192,9 @@ def get_nic_inventory(ip, login_account, login_password, system_id):
 
             for nic in range(0, nic_adapter_count):
                 network = {}
-                nic_adapter_x_url = response_nic_adapter_url.dict["Members"][nic]["@odata.id"]
+                nic_adapter_x_url = response_nic_adapter_url.dict["Members"][nic][utils.ODATA_ID]
                 response_nic_adapter_x_url = REDFISH_OBJ.get(nic_adapter_x_url, None)
-                if response_nic_adapter_x_url.status != 200:
+                if response_nic_adapter_x_url.status != utils.HTTP_OK:
                     result = {'ret': False,
                               'msg': "get url %s failed. Error code %s" % (nic_adapter_x_url, response_nic_adapter_x_url.status)}
                     REDFISH_OBJ.logout()

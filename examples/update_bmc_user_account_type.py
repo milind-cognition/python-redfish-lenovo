@@ -48,9 +48,9 @@ def update_bmc_user_account_type(ip, login_account, login_password, username, ac
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server
         REDFISH_OBJ.login(auth="basic")
     except:
@@ -59,7 +59,7 @@ def update_bmc_user_account_type(ip, login_account, login_password, username, ac
         return result
 
     # default user account url, treat userid 1 as default account
-    account_x_url = '/redfish/v1/AccountService/Accounts/1'
+    account_x_url = utils.REDFISH_API_PREFIX + "/AccountService/Accounts/1"
     parameter = {"AccountTypes": account_type}
     if "IPMI" in account_type or "SNMP" in account_type:
         if new_password == None:
@@ -75,16 +75,16 @@ def update_bmc_user_account_type(ip, login_account, login_password, username, ac
         # get the account url of username
         if username != None:
             # Get url accounts resource
-            accounts_url = '/redfish/v1/AccountService/Accounts'
+            accounts_url = utils.REDFISH_API_PREFIX + "/AccountService/Accounts"
             response_accounts_url = REDFISH_OBJ.get(accounts_url, None)
-            if response_accounts_url.status == 200:
-                account_count = response_accounts_url.dict["Members@odata.count"]
+            if response_accounts_url.status == utils.HTTP_OK:
+                account_count = response_accounts_url.dict[utils.ODATA_COUNT]
                 # Loop the BMC user list and get all the bmc username
                 isUserExisted = False
                 for x in range(0, account_count):
-                    account_member_url = response_accounts_url.dict["Members"][x]["@odata.id"]
+                    account_member_url = response_accounts_url.dict["Members"][x][utils.ODATA_ID]
                     response_account_member_url = REDFISH_OBJ.get(account_member_url, None)
-                    if response_account_member_url.status == 200:
+                    if response_account_member_url.status == utils.HTTP_OK:
                         bmc_username = response_account_member_url.dict['UserName']
                         # Update the BMC user account type when the specified BMC username is in the BMC user list.
                         if bmc_username == username:
@@ -116,7 +116,7 @@ def update_bmc_user_account_type(ip, login_account, login_password, username, ac
         headers = {"If-Match": etag}
         response_modified_account_type = REDFISH_OBJ.patch(account_x_url, body=parameter, headers=headers)
         error_message = utils.get_extended_error(response_modified_account_type)
-        if response_modified_account_type.status in [200,204]:
+        if response_modified_account_type.status in utils.SUCCESS_200_204:
             if username != None:
                 msg = "Succeeded to update account type of BMC user %s. url is %s." % (username, account_x_url)
             else: 

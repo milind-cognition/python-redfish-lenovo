@@ -37,12 +37,12 @@ def get_fan_inventory(ip, login_account, login_password):
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -53,46 +53,45 @@ def get_fan_inventory(ip, login_account, login_password):
         return result
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            chassis_url = response_base_url.dict['Chassis']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            chassis_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
         response_chassis_url = REDFISH_OBJ.get(chassis_url, None)
-        if response_chassis_url.status == 200:
+        if response_chassis_url.status == utils.HTTP_OK:
             #get Fan info
             rt_list_fan = []
             for request in response_chassis_url.dict['Members']:
-                request_url = request['@odata.id']
+                request_url = request[utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
-                if response_url.status == 200:
+                if response_url.status == utils.HTTP_OK:
                     # if chassis is not normal skip it
                     if len(response_chassis_url.dict['Members']) > 1 and (not response_url.text or "Links" not in response_url.dict or
                             "ComputerSystems" not in response_url.dict["Links"]):
                         continue
                     if 'ThermalSubsystem' in response_url.dict and '@odata.id' in response_url.dict['ThermalSubsystem']:
-                        thermal_url = response_url.dict['ThermalSubsystem']['@odata.id']
+                        thermal_url = response_url.dict['ThermalSubsystem'][utils.ODATA_ID]
                         response_thermal_url = REDFISH_OBJ.get(thermal_url, None)
-                        if response_thermal_url.status != 200:
+                        if response_thermal_url.status != utils.HTTP_OK:
                             error_message = utils.get_extended_error(response_thermal_url)
                             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                                 thermal_url, response_thermal_url.status, error_message)}
                             return result
-                        list_fan_url = response_thermal_url.dict["Fans"]['@odata.id']
+                        list_fan_url = response_thermal_url.dict["Fans"][utils.ODATA_ID]
                         list_fan_response = REDFISH_OBJ.get(list_fan_url, None)
-                        if list_fan_response.status != 200:
+                        if list_fan_response.status != utils.HTTP_OK:
                             error_message = utils.get_extended_error(list_fan_response)
                             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                                 list_fan_url, list_fan_response.status, error_message)}
                             return result
                         for list_fans in list_fan_response.dict['Members']:
-                            members_url = list_fans['@odata.id']
+                            members_url = list_fans[utils.ODATA_ID]
                             fans_members = REDFISH_OBJ.get(members_url, None)
-                            if fans_members.status == 200:
+                            if fans_members.status == utils.HTTP_OK:
                                 speed_percent_url = fans_members.dict['SpeedPercent']['DataSourceUri']
                                 response_speed_percent = REDFISH_OBJ.get(speed_percent_url, None)
                                 tmp_fan_item = {}
@@ -111,9 +110,9 @@ def get_fan_inventory(ip, login_account, login_password):
                     else:
                         if "Thermal" not in response_url.dict:
                             continue
-                        thermal_url = response_url.dict['Thermal']['@odata.id']
+                        thermal_url = response_url.dict['Thermal'][utils.ODATA_ID]
                         response_thermal_url = REDFISH_OBJ.get(thermal_url, None)
-                        if response_thermal_url.status == 200:
+                        if response_thermal_url.status == utils.HTTP_OK:
                             list_fan = response_thermal_url.dict["Fans"]
                             for fan_item in list_fan:
                                 tmp_fan_item = {}

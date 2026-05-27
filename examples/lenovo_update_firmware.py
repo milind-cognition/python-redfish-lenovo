@@ -62,12 +62,12 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
         :returns: returns firmware updating result
     """
     # Connect using the address, account name, and password
-    login_host = "https://" + ip 
+    login_host = utils.HTTPS_PREFIX + ip 
     try:
         # Create a REDFISH object
         result = {}
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth="basic")
     except Exception as e:
         traceback.print_exc()
@@ -76,13 +76,13 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
 
     try:
         # Get ServiceRoot resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_update_service_url
-        if response_base_url.status == 200:
-            update_service_url = response_base_url.dict['UpdateService']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            update_service_url = response_base_url.dict['UpdateService'][utils.ODATA_ID]
         else:
             message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % ('/redfish/v1', response_base_url.status, message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (utils.REDFISH_API_PREFIX, response_base_url.status, message)}
             return result
         # Define an anonymous function formatting parameter
         result = update_firmware.check_param(fsprotocol, fsip, fsport, fsdir, image, imageurl, fsusername, fspassword)
@@ -92,7 +92,7 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
             image_info = result['image_info']
         fsprotocol,fsport,fsdir,fsip,image,fsusername,fspassword = image_info
         response_update_service_url = REDFISH_OBJ.get(update_service_url, None)
-        if response_update_service_url.status == 200:
+        if response_update_service_url.status == utils.HTTP_OK:
             # For SR635/655
             if response_base_url.dict['Vendor'].upper() == "AMI":
                 # Check whether the firmware is BMC or UEFI
@@ -130,7 +130,7 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
                         firmware_update_url = login_host + response_update_service_url.dict['Oem']['AMIUpdateService']["MultipartHttpPushUri"]
                     elif multiparthttppushuri_exist is True:
                         firmware_update_url = login_host + response_update_service_url.dict["MultipartHttpPushUri"]
-                    BMC_Parameter = {"Targets": ["/redfish/v1/Managers/Self"]}
+                    BMC_Parameter = {"Targets": [utils.REDFISH_API_PREFIX + "/Managers/Self"]}
                     if targets[0].upper() == "BMC":
                         Oem_Parameter = {"FlashType": "HPMFwUpdate", "UploadSelector": "Default"}
                     elif targets[0].upper() == "UEFI":
@@ -142,8 +142,8 @@ def lenovo_update_firmware(ip, login_account, login_password, image, targets, fs
 
                     F_image = open(fsdir + os.sep + image, 'rb')
                     # Specify the parameters required to update the firmware
-                    files = {'UpdateParameters': ("parameters.json", json.dumps(BMC_Parameter), 'application/json'),
-                             'OemParameters': ("oem_parameters.json", json.dumps(Oem_Parameter), 'application/json'),
+                    files = {'UpdateParameters': ("parameters.json", json.dumps(BMC_Parameter), utils.CONTENT_TYPE_JSON),
+                             'OemParameters': ("oem_parameters.json", json.dumps(Oem_Parameter), utils.CONTENT_TYPE_JSON),
                              'UpdateFile': (image, F_image, 'multipart/form-data')}
 
                     # Send a post command through requests to update the firmware
@@ -272,7 +272,7 @@ def task_monitor(REDFISH_OBJ, task_uri):
     messages = []
     while True:
         response_task_uri = REDFISH_OBJ.get(task_uri, None)
-        if response_task_uri.status in [200, 202]:
+        if response_task_uri.status in utils.SUCCESS_200_202:
             if 'Messages' in response_task_uri.dict:
                 messages = response_task_uri.dict['Messages']
             if "TaskState" in response_task_uri.dict:

@@ -44,12 +44,12 @@ def get_system_log(ip, login_account, login_password, system_id, type):
     """
     result = {}
     log_details = []
-    login_host = 'https://' + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -58,34 +58,34 @@ def get_system_log(ip, login_account, login_password, system_id, type):
         return result
 
     # Get response_base_url resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-    if response_base_url.status != 200:
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+    if response_base_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "response base url Error code %s" % response_base_url.status}
         REDFISH_OBJ.logout()
         return result
 
     # Find target LogService url from specified resource type
     if type == "system":
-        resource_url = response_base_url.dict['Systems']['@odata.id']
+        resource_url = response_base_url.dict['Systems'][utils.ODATA_ID]
     elif type == "manager":
-        resource_url = response_base_url.dict['Managers']['@odata.id']
+        resource_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     else:
-        resource_url = response_base_url.dict['Chassis']['@odata.id']
+        resource_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
     response_resource_url = REDFISH_OBJ.get(resource_url, None)
-    if response_resource_url.status != 200:
+    if response_resource_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "response resource url %s failed. Error code %s" % (resource_url, response_resource_url.status)}
         REDFISH_OBJ.logout()
         return result
-    resource_count = response_resource_url.dict['Members@odata.count']
+    resource_count = response_resource_url.dict[utils.ODATA_COUNT]
     for i in range(resource_count):
-        resource_x_url = response_resource_url.dict['Members'][i]['@odata.id']
+        resource_x_url = response_resource_url.dict['Members'][i][utils.ODATA_ID]
         response_resource_x_url = REDFISH_OBJ.get(resource_x_url, None)
-        if response_resource_x_url.status != 200:
+        if response_resource_x_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response resource url %s failed. Error code %s" % (resource_x_url, response_resource_x_url.status)}
             REDFISH_OBJ.logout()
             return result
         if response_resource_x_url.text and "LogServices" in response_resource_x_url.dict:
-            log_services_url = response_resource_x_url.dict['LogServices']['@odata.id']
+            log_services_url = response_resource_x_url.dict['LogServices'][utils.ODATA_ID]
         else:
             if resource_count > 1:
                 continue
@@ -95,29 +95,29 @@ def get_system_log(ip, login_account, login_password, system_id, type):
 
         # Get log from LogServices
         response_log_services_url = REDFISH_OBJ.get(log_services_url, None)
-        if response_log_services_url.status != 200:
+        if response_log_services_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response resource url %s failed. Error code %s" % (log_services_url, response_log_services_url.status)}
             REDFISH_OBJ.logout()
             return result
         members = response_log_services_url.dict['Members']
         for member in members:
-            log_url = member['@odata.id']
+            log_url = member[utils.ODATA_ID]
             # Get the log url resource
             response_log_url = REDFISH_OBJ.get(log_url, None)
-            if response_log_url.status != 200:
+            if response_log_url.status != utils.HTTP_OK:
                 result = {'ret': False, 'msg': "response members url Error code %s" % response_log_url.status}
                 REDFISH_OBJ.logout()
                 return result
             if 'Entries' not in response_log_url.dict:
                 continue
             if 'Entries' in response_log_url.dict.keys():
-                entries_url = response_log_url.dict['Entries']['@odata.id']
+                entries_url = response_log_url.dict['Entries'][utils.ODATA_ID]
             elif '@odata.id' in response_log_url.dict.keys():
-                entries_url = response_log_url.dict['@odata.id']
+                entries_url = response_log_url.dict[utils.ODATA_ID]
             else:
                 continue
             response_entries_url = REDFISH_OBJ.get(entries_url, None)
-            if response_entries_url.status != 200:
+            if response_entries_url.status != utils.HTTP_OK:
                 result = {'ret': False, 'msg': "response members url Error code %s" % response_entries_url.status}
                 REDFISH_OBJ.logout()
                 return result

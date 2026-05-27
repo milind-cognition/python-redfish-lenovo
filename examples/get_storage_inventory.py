@@ -40,12 +40,12 @@ def get_storage_inventory(ip, login_account, login_password, system_id):
     :returns: returns storage inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -54,7 +54,7 @@ def get_storage_inventory(ip, login_account, login_password, system_id):
         return result
     storage_details = []
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -62,20 +62,20 @@ def get_storage_inventory(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status == 200:
+        if response_system_url.status == utils.HTTP_OK:
             # GET the Storage resources from the ComputerSystem resource
             if "Storage" in response_system_url.dict:
-                storage_url = response_system_url.dict["Storage"]["@odata.id"]
+                storage_url = response_system_url.dict["Storage"][utils.ODATA_ID]
             else:
-                storage_url = response_system_url.dict["SimpleStorage"]["@odata.id"]
+                storage_url = response_system_url.dict["SimpleStorage"][utils.ODATA_ID]
             response_storage_url = REDFISH_OBJ.get(storage_url, None)
-            if response_storage_url.status == 200:
+            if response_storage_url.status == utils.HTTP_OK:
                 storage_count = len(response_storage_url.dict["Members"])
                 storage = 0
                 for nic in range(0, storage_count):
-                    storage_x_url = response_storage_url.dict["Members"][nic]["@odata.id"]
+                    storage_x_url = response_storage_url.dict["Members"][nic][utils.ODATA_ID]
                     response_storage_x_url = REDFISH_OBJ.get(storage_x_url, None)
-                    if response_storage_x_url.status == 200:
+                    if response_storage_x_url.status == utils.HTTP_OK:
                         storage = {}
                         Storage_id = response_storage_x_url.dict["Id"]
                         Name = response_storage_x_url.dict["Name"]
@@ -87,9 +87,9 @@ def get_storage_inventory(ip, login_account, login_password, system_id):
                         if "Drives" in response_storage_x_url.dict:
                             for disk in response_storage_x_url.dict["Drives"]:
                                 disk_inventory = {}
-                                disk_url = disk["@odata.id"]
+                                disk_url = disk[utils.ODATA_ID]
                                 response_disk_url = REDFISH_OBJ.get(disk_url, None)
-                                if response_disk_url.status == 200:
+                                if response_disk_url.status == utils.HTTP_OK:
                                     for key in response_disk_url.dict:
                                         if key not in ["Description", "@odata.context", "@odata.id", "@odata.type",
                                                        "@odata.etag", "Links", "Actions", "RelatedItem"]:
@@ -106,14 +106,14 @@ def get_storage_inventory(ip, login_account, login_password, system_id):
 
                         volumes_list = []
                         if "Volumes" in response_storage_x_url.dict:
-                            volumes_url = response_storage_x_url.dict["Volumes"]["@odata.id"]
+                            volumes_url = response_storage_x_url.dict["Volumes"][utils.ODATA_ID]
                             response_volumes_url = REDFISH_OBJ.get(volumes_url, None)
-                            if response_volumes_url.status == 200:
+                            if response_volumes_url.status == utils.HTTP_OK:
                                 for volume in response_volumes_url.dict["Members"]:
                                     volume_inventory = {}
-                                    volume_url = volume["@odata.id"]
+                                    volume_url = volume[utils.ODATA_ID]
                                     response_volume_url = REDFISH_OBJ.get(volume_url, None)
-                                    if response_volume_url.status == 200:
+                                    if response_volume_url.status == utils.HTTP_OK:
                                         for key in response_volume_url.dict:
                                             if key not in ["Description", "@odata.context", "@odata.id", "@odata.type",
                                                            "@odata.etag", "Links", "Actions", "RelatedItem"]:
@@ -122,7 +122,7 @@ def get_storage_inventory(ip, login_account, login_password, system_id):
                                                 drivesIds = []
                                                 if "Drives" in response_volume_url.dict[key]:
                                                     for drive in response_volume_url.dict[key]["Drives"]:
-                                                        drivesIds.append(drive["@odata.id"].split("/")[-1])  
+                                                        drivesIds.append(drive[utils.ODATA_ID].split("/")[-1])  
                                                 volume_inventory["LinkedDriveIds"] = drivesIds
                                         volumes_list.append(volume_inventory)
                                     else:

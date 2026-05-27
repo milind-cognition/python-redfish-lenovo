@@ -44,9 +44,9 @@ def lenovo_ldap_certificate_disable(ip, login_account, login_password, binddn=No
     result = {}
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -58,26 +58,25 @@ def lenovo_ldap_certificate_disable(ip, login_account, login_password, binddn=No
 
     try:
         # Get response_base_url
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         # Use Oem API /redfish/v1/Managers/1/Oem/Lenovo/Security
-        managers_url = response_base_url.dict['Managers']['@odata.id']
+        managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status != 200:
+        if response_managers_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_managers_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 managers_url, response_managers_url.status, error_message)}
             return result
         for request in response_managers_url.dict['Members']:
             # Access /redfish/v1/Managers/1
-            request_url = request['@odata.id']
+            request_url = request[utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     request_url, response_url.status, error_message)}
@@ -93,9 +92,9 @@ def lenovo_ldap_certificate_disable(ip, login_account, login_password, binddn=No
                 continue
 
             # Access /redfish/v1/Managers/1/Oem/Lenovo/Security to confirm current setting
-            security_url = response_url.dict["Oem"]["Lenovo"]["Security"]['@odata.id']
+            security_url = response_url.dict["Oem"]["Lenovo"]["Security"][utils.ODATA_ID]
             response_security_url = REDFISH_OBJ.get(security_url, None)
-            if response_security_url.status != 200:
+            if response_security_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_security_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     security_url, response_security_url.status, error_message)}
@@ -133,9 +132,9 @@ def lenovo_ldap_certificate_disable(ip, login_account, login_password, binddn=No
             return result
 
         # Disable LDAP for SR635/SR655
-        accountservice_url = "/redfish/v1/AccountService"
+        accountservice_url = utils.REDFISH_API_PREFIX + "/AccountService"
         response_accountservice_url = REDFISH_OBJ.get(accountservice_url, None)
-        if response_accountservice_url.status != 200:
+        if response_accountservice_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_accountservice_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 accountservice_url, response_accountservice_url.status, error_message)}

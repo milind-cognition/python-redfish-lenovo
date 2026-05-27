@@ -48,12 +48,12 @@ def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrat
     :returns: returns set serial interfaces result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
     
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
@@ -63,17 +63,17 @@ def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrat
         return result
         
     try:
-        base_response = REDFISH_OBJ.get('/redfish/v1', None)
-        if base_response.status == 200:
+        base_response = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if base_response.status == utils.HTTP_OK:
             # Get the managers url
-            managers_url = base_response.dict['Managers']['@odata.id']
+            managers_url = base_response.dict['Managers'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(base_response)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (base_response.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (base_response.status, error_message)}
             return result
 
         managers_url_response = REDFISH_OBJ.get(managers_url, None)
-        if managers_url_response.status == 200:
+        if managers_url_response.status == utils.HTTP_OK:
             # Get the managers url collection
             managers_url_collection = managers_url_response.dict['Members']
         else:
@@ -84,12 +84,12 @@ def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrat
         id_found = False
         # Get the manager url from managers url collection
         for manager in managers_url_collection:
-            manager_url = manager["@odata.id"]
+            manager_url = manager[utils.ODATA_ID]
             manager_url_response = REDFISH_OBJ.get(manager_url, None)
-            if manager_url_response.status == 200:
+            if manager_url_response.status == utils.HTTP_OK:
                 # Get the serial interfaces url
                 if 'SerialInterfaces' in manager_url_response.dict:
-                    serial_interfaces_url = manager_url_response.dict['SerialInterfaces']['@odata.id']
+                    serial_interfaces_url = manager_url_response.dict['SerialInterfaces'][utils.ODATA_ID]
                 else:
                     result = {'ret': False, 'msg': "The serial interface resource does not exist."}
                     return result
@@ -100,7 +100,7 @@ def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrat
 
             # Get the serial interfaces url collection
             serial_interfaces_url_response = REDFISH_OBJ.get(serial_interfaces_url, None)
-            if serial_interfaces_url_response.status == 200:
+            if serial_interfaces_url_response.status == utils.HTTP_OK:
                 serial_interfaces_url_collection = serial_interfaces_url_response.dict['Members']
             else:
                 error_message = utils.get_extended_error(serial_interfaces_url_response)
@@ -109,10 +109,10 @@ def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrat
 
             # go through all serial interafces to find the interface specified by interfaceid, then change the setting.
             for serial_interafce in serial_interfaces_url_collection:
-                serial_interface_url = serial_interafce['@odata.id']
+                serial_interface_url = serial_interafce[utils.ODATA_ID]
                 # Get single serial interface info
                 response_serial_interface_url = REDFISH_OBJ.get(serial_interface_url, None)
-                if response_serial_interface_url.status == 200:
+                if response_serial_interface_url.status == utils.HTTP_OK:
                     if interfaceid == '' or interfaceid == response_serial_interface_url.dict['Id']:
                         id_found = True
                         # specify interfaceid as first instance's id.
@@ -150,7 +150,7 @@ def set_serial_interfaces(ip, login_account, login_password, interfaceid, bitrat
 
                         # Set serial interface
                         set_serial_interface_response = REDFISH_OBJ.patch(serial_interface_url, body=body, headers=headers)
-                        if set_serial_interface_response.status in [200,204]:
+                        if set_serial_interface_response.status in utils.SUCCESS_200_204:
                             result = {'ret': True, 'msg': 'Set %s successfully'% [key+':'+str(value) for key, value in body.items()]}
                         else:
                             error_message = utils.get_extended_error(set_serial_interface_response)

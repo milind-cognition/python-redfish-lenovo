@@ -51,26 +51,26 @@ def check_whether_new_schema(odatatype, REDFISH_OBJ):
         schema_prefix = temp.split('.')[0]
 
     #search schema prefix in JsonSchemas collection, check whether keyword ConfigContent in found schema json file
-    response_base_url = REDFISH_OBJ.get("/redfish/v1", None)
-    if response_base_url.status == 200:
-        Json_Schemas = response_base_url.dict['JsonSchemas']['@odata.id']
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+    if response_base_url.status == utils.HTTP_OK:
+        Json_Schemas = response_base_url.dict['JsonSchemas'][utils.ODATA_ID]
         response_json_schemas = REDFISH_OBJ.get(Json_Schemas, None)
-        if response_json_schemas.status == 200:
+        if response_json_schemas.status == utils.HTTP_OK:
             schema_list = response_json_schemas.dict['Members']
             for schema in schema_list:
                 if found:
                     break
-                if schema_prefix not in schema["@odata.id"]:
+                if schema_prefix not in schema[utils.ODATA_ID]:
                     continue
                 found = True
-                schema_url = schema["@odata.id"]
+                schema_url = schema[utils.ODATA_ID]
                 response = REDFISH_OBJ.get(schema_url, None)
                 for location in response.dict["Location"]:
                     if "en" not in location["Language"]:
                         continue
                     uri = location["Uri"]
                     response_uri = REDFISH_OBJ.get(uri, None)
-                    if response_uri.status == 200 and 'ConfigContent' in str(response_uri.dict):
+                    if response_uri.status == utils.HTTP_OK and 'ConfigContent' in str(response_uri.dict):
                         boolret = True
                         return boolret
 
@@ -121,12 +121,12 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
             return size
 
 
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -138,20 +138,19 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
 
     try:
         # Get ServiceBase resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            manager_url = response_base_url.dict['Managers']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
     
         # Get /redfish/v1/Managers resource
         response_manager_url = REDFISH_OBJ.get(manager_url, None)
         bmc_time_detail = []
-        if response_manager_url.status != 200:
+        if response_manager_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_manager_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 manager_url, response_manager_url.status, error_message)}
@@ -159,9 +158,9 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
     
         for request in response_manager_url.dict['Members']:
             # Get Manager member resource
-            request_url = request['@odata.id']
+            request_url = request[utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     request_url, response_url.status, error_message)}
@@ -179,9 +178,9 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                     return result
                 # Get configuration url
                 oem_resource = response_url.dict['Oem']['Lenovo']
-                config_url = oem_resource['Configuration']['@odata.id']
+                config_url = oem_resource['Configuration'][utils.ODATA_ID]
                 response_config_url = REDFISH_OBJ.get(config_url, None)
-                if response_config_url.status != 200:
+                if response_config_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_config_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                         config_url, response_config_url.status, error_message)}
@@ -199,9 +198,9 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                     return result
 
                 # GET model
-                base_url = "/redfish/v1"
+                base_url = utils.REDFISH_API_PREFIX
                 response_base_url = REDFISH_OBJ.get(base_url, None)
-                if response_base_url.status != 200:
+                if response_base_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_base_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                         base_url, response_base_url.status, error_message)}
@@ -229,7 +228,7 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                         return result
                 else:
                     #check schema to specify proper body
-                    if check_whether_new_schema(response_config_url.dict['@odata.type'], REDFISH_OBJ) == True:
+                    if check_whether_new_schema(response_config_url.dict[utils.ODATA_TYPE], REDFISH_OBJ) == True:
                         restore_body = {
                             "ConfigContent":list_data,
                             "Passphrase":backup_password
@@ -243,7 +242,7 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                 # Perform post to do restore action
                 print("It may take 1 or 2 minutes to restore bmc config, please wait...")
                 response_restore_url = REDFISH_OBJ.post(restore_target_url, body=restore_body)
-                if response_restore_url.status != 200 and response_restore_url.status != 204:
+                if response_restore_url.status != utils.HTTP_OK and response_restore_url.status != utils.HTTP_NO_CONTENT:
                     error_message = utils.get_extended_error(response_restore_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                         restore_target_url, response_restore_url.status, error_message)}
@@ -252,7 +251,7 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                 # Check restore status after action
                 for i in range(120):
                     response_url = REDFISH_OBJ.get(config_url, None)
-                    if response_url.status != 200:
+                    if response_url.status != utils.HTTP_OK:
                         error_message = utils.get_extended_error(response_url)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                             request_url, response_url.status, error_message)}
@@ -283,10 +282,10 @@ def lenovo_bmc_config_restore(ip, login_account, login_password, backup_password
                 body['folderPath'] = httpdir
                 export_uri = 'http://' + httpip + ':' + str(httpport) + '/' + httpdir
                 
-                restore_uri = '/redfish/v1/Managers/Self/Actions/Oem/Lenovo/Restore.start'
+                restore_uri = utils.REDFISH_API_PREFIX + "/Managers/Self/Actions/Oem/Lenovo/Restore.start"
                 time_start=time.time()
                 response_restore_uri = REDFISH_OBJ.post(restore_uri, body=body)
-                if response_restore_uri.status != 202:
+                if response_restore_uri.status != utils.HTTP_ACCEPTED:
                     error_message = utils.get_extended_error(response_restore_uri)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (restore_uri, response_restore_uri.status, error_message)}
                     REDFISH_OBJ.logout()

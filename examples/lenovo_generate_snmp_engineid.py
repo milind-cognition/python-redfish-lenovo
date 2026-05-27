@@ -41,12 +41,12 @@ def lenovo_generate_snmp_engineid(ip, login_account, login_password, system_id):
     :returns: returns generated SNMP engine id when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object 
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout, 
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE, max_retry=3)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE, max_retry=3)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -55,7 +55,7 @@ def lenovo_generate_snmp_engineid(ip, login_account, login_password, system_id):
         return result
 
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -67,7 +67,7 @@ def lenovo_generate_snmp_engineid(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         request_url = system[i]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 request_url, response_url.status, error_message)}

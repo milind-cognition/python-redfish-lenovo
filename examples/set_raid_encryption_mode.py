@@ -42,12 +42,12 @@ def set_raid_encryption_mode(ip, login_account, login_password, system_id, encry
     :returns: returns set raid encryption mode result when succeeded or error message when failed
     """
     result = {}
-    login_host = 'https://' + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -56,7 +56,7 @@ def set_raid_encryption_mode(ip, login_account, login_password, system_id, encry
         return result
 
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -66,7 +66,7 @@ def set_raid_encryption_mode(ip, login_account, login_password, system_id, encry
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status != 200:
+        if response_system_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_system_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % ( 
                 system_url, response_system_url.status, error_message)}
@@ -75,14 +75,14 @@ def set_raid_encryption_mode(ip, login_account, login_password, system_id, encry
         
         if 'Storage' in response_system_url.dict:
             # Get the Storage resource url
-            storage_url = response_system_url.dict['Storage']['@odata.id']
+            storage_url = response_system_url.dict['Storage'][utils.ODATA_ID]
             response_storage_url = REDFISH_OBJ.get(storage_url, None)
-            if response_storage_url.status == 200:
+            if response_storage_url.status == utils.HTTP_OK:
                 storage_count = len(response_storage_url.dict["Members"])
                 for i in range(0, storage_count):
-                    storage_x_url = response_storage_url.dict["Members"][i]["@odata.id"]
+                    storage_x_url = response_storage_url.dict["Members"][i][utils.ODATA_ID]
                     response_storage_x_url = REDFISH_OBJ.get(storage_x_url, None)
-                    if response_storage_x_url.status == 200:
+                    if response_storage_x_url.status == utils.HTTP_OK:
                         if "EncryptionMode" in response_storage_x_url.dict:
                             support_set_encryptionmode = True
                             
@@ -93,7 +93,7 @@ def set_raid_encryption_mode(ip, login_account, login_password, system_id, encry
                             headers = {"If-Match": etag}
                             parameter = {"EncryptionMode": encryption_mode}
                             response_set_encryptionmode = REDFISH_OBJ.patch(storage_x_url, body=parameter, headers=headers)
-                            if response_set_encryptionmode.status in [200,204]:
+                            if response_set_encryptionmode.status in utils.SUCCESS_200_204:
                                     result = {'ret': True,
                                               'msg': "PATCH command successfully completed. Encryption mode has been set to %s." % (encryption_mode)}
                             else:

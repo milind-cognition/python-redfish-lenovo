@@ -39,12 +39,12 @@ def lenovo_get_alert_recipients(ip, login_account, login_password):
     result = {}
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object 
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout, 
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE, max_retry=3)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE, max_retry=3)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -55,33 +55,33 @@ def lenovo_get_alert_recipients(ip, login_account, login_password):
 
     try:
         # Get ServiceBase resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
 
         # Get Managers collection resource
-        managers_url = response_base_url.dict['Managers']['@odata.id']
+        managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
 
         # Get Manager resource
-        manager_url = response_managers_url.dict['Members'][0]['@odata.id']
+        manager_url = response_managers_url.dict['Members'][0][utils.ODATA_ID]
         response_manager_url = REDFISH_OBJ.get(manager_url, None)
         
         # Get bmc recipients url
         if 'Oem' in response_manager_url.dict and 'Lenovo' in response_manager_url.dict['Oem'] and 'Recipients' in response_manager_url.dict['Oem']['Lenovo']:
-            recipients_url = response_manager_url.dict['Oem']['Lenovo']['Recipients']['@odata.id']
+            recipients_url = response_manager_url.dict['Oem']['Lenovo']['Recipients'][utils.ODATA_ID]
         else:
             result = {'ret': False, 'msg': "No support to add alert recipient."}
             return result
         
         # Get alert recipients
         response_recipients_url = REDFISH_OBJ.get(recipients_url, None)
-        if response_recipients_url.dict['Members@odata.count'] == 0:
+        if response_recipients_url.dict[utils.ODATA_COUNT] == 0:
             result = {'ret': True, 'msg': "No recipients exist.", 'entries':[]}
             return result
         
         all_recipients = []
         items_excluded = ['@odata.type', '@odata.id', '@odata.etag']
         for member in response_recipients_url.dict['Members']:
-            recipient_url = member['@odata.id']
+            recipient_url = member[utils.ODATA_ID]
             response_recipient_url = REDFISH_OBJ.get(recipient_url, None)
             if response_recipient_url.status not in [200, 201]:
                 error_message = utils.get_extended_error(response_recipient_url)

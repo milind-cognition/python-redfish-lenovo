@@ -42,12 +42,12 @@ def get_memory_inventory(ip, login_account, login_password, system_id, member_id
     :returns: returns memory inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -58,7 +58,7 @@ def get_memory_inventory(ip, login_account, login_password, system_id, member_id
     system_details = []
     # GET the ComputerSystem resource
     try:
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
@@ -66,10 +66,10 @@ def get_memory_inventory(ip, login_account, login_password, system_id, member_id
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
-                memroys_url = response_system_url.dict["Memory"]["@odata.id"]
+            if response_system_url.status == utils.HTTP_OK:
+                memroys_url = response_system_url.dict["Memory"][utils.ODATA_ID]
                 response_memory_url = REDFISH_OBJ.get(memroys_url,None)
-                if response_memory_url.status == 200:
+                if response_memory_url.status == utils.HTTP_OK:
                     list_memory_url = response_memory_url.dict["Members"]
                     # check member_id validity
                     if member_id != None:
@@ -85,9 +85,9 @@ def get_memory_inventory(ip, login_account, login_password, system_id, member_id
                             index = index + 1
                             continue
                         index = index + 1
-                        sub_memory_url = memory_dict["@odata.id"]
+                        sub_memory_url = memory_dict[utils.ODATA_ID]
                         response_sub_memory_url = REDFISH_OBJ.get(sub_memory_url,None)
-                        if response_sub_memory_url.status == 200:
+                        if response_sub_memory_url.status == utils.HTTP_OK:
                             memory_info = {}
                             if response_sub_memory_url.dict["Status"]["State"] == "Absent":
                                 memory_info["Status"] = response_sub_memory_url.dict["Status"]

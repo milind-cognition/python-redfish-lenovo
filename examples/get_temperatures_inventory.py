@@ -37,12 +37,12 @@ def get_temperatures_inventory(ip, login_account, login_password):
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -53,38 +53,37 @@ def get_temperatures_inventory(ip, login_account, login_password):
         return result
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            chassis_url = response_base_url.dict['Chassis']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            chassis_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
         response_chassis_url = REDFISH_OBJ.get(chassis_url, None)
-        if response_chassis_url.status == 200:
+        if response_chassis_url.status == utils.HTTP_OK:
             rt_list_temperatures = []
             #get temperatures inventory
             for request in response_chassis_url.dict['Members']:
-                request_url = request['@odata.id']
+                request_url = request[utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
-                if response_url.status == 200:
+                if response_url.status == utils.HTTP_OK:
                     # if chassis is not normal skip it
                     if len(response_chassis_url.dict['Members']) > 1 and (not response_url.text or "Links" not in response_url.dict or
                             "ComputerSystems" not in response_url.dict["Links"]):
                         continue
                     if 'ThermalSubsystem' in response_url.dict and '@odata.id' in response_url.dict['ThermalSubsystem']:
-                        thermal_subsystem_url = response_url.dict["ThermalSubsystem"]['@odata.id']
+                        thermal_subsystem_url = response_url.dict["ThermalSubsystem"][utils.ODATA_ID]
                         response_thermal_url = REDFISH_OBJ.get(thermal_subsystem_url, None)
-                        if response_thermal_url.status == 200:
-                            temperatures_url = response_thermal_url.dict["ThermalMetrics"]['@odata.id']
+                        if response_thermal_url.status == utils.HTTP_OK:
+                            temperatures_url = response_thermal_url.dict["ThermalMetrics"][utils.ODATA_ID]
                             temperatures_response = REDFISH_OBJ.get(temperatures_url, None)
                             for temperature in temperatures_response.dict["TemperatureReadingsCelsius"]:
                                 tmp_temperatures_item = {}
                                 data_source_uri = temperature['DataSourceUri']
                                 readings_celsius = REDFISH_OBJ.get(data_source_uri, None)
-                                if readings_celsius.status != 200:
+                                if readings_celsius.status != utils.HTTP_OK:
                                     error_message = utils.get_extended_error(readings_celsius)
                                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                                                   data_source_uri, readings_celsius.status, error_message)}
@@ -102,9 +101,9 @@ def get_temperatures_inventory(ip, login_account, login_password):
                     else:
                         if "Thermal" not in response_url.dict:
                             continue
-                        thermal_url = response_url.dict["Thermal"]['@odata.id']
+                        thermal_url = response_url.dict["Thermal"][utils.ODATA_ID]
                         response_thermal_url = REDFISH_OBJ.get(thermal_url, None)
-                        if response_thermal_url.status == 200:
+                        if response_thermal_url.status == utils.HTTP_OK:
                             list_temperatures = response_thermal_url.dict["Temperatures"]
                             for temperatures_item in list_temperatures:
                                 tmp_temperatures_item = {}

@@ -39,12 +39,12 @@ def get_bios_bootmode(ip, login_account, login_password, system_id):
     :returns: returns bios boot mode when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -54,7 +54,7 @@ def get_bios_bootmode(ip, login_account, login_password, system_id):
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
@@ -62,11 +62,11 @@ def get_bios_bootmode(ip, login_account, login_password, system_id):
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Get the bios resource
-                bios_url = response_system_url.dict['Bios']['@odata.id']
+                bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
                 response_bios_url = REDFISH_OBJ.get(bios_url, None)
-                if response_bios_url.status != 200:
+                if response_bios_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_bios_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (bios_url, response_bios_url.status, error_message)}
                     return result

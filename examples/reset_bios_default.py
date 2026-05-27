@@ -42,12 +42,12 @@ def reset_bios_default(ip, login_account, login_password, system_id):
     :returns: returns reset bios default result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -57,22 +57,22 @@ def reset_bios_default(ip, login_account, login_password, system_id):
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Get the ComputerBios resource
-                bios_url = response_system_url.dict['Bios']['@odata.id']
+                bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
             else:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (system_url, response_system_url.status, error_message)}
                 return result
             response_bios_url = REDFISH_OBJ.get(bios_url, None)
-            if response_bios_url.status == 200:
+            if response_bios_url.status == utils.HTTP_OK:
                 # Get the Bios reset url
                 reset_bios_url = response_bios_url.dict['Actions']['#Bios.ResetBios']['target']
                 body = {}
@@ -80,13 +80,13 @@ def reset_bios_default(ip, login_account, login_password, system_id):
                 if "@Redfish.ActionInfo" in response_bios_url.dict["Actions"]["#Bios.ResetBios"]:
                     actioninfo_url = response_bios_url.dict["Actions"]["#Bios.ResetBios"]["@Redfish.ActionInfo"]
                     response_actioninfo_url = REDFISH_OBJ.get(actioninfo_url, None)
-                    if (response_actioninfo_url.status == 200) and ("Parameters" in response_actioninfo_url.dict):
+                    if (response_actioninfo_url.status == utils.HTTP_OK) and ("Parameters" in response_actioninfo_url.dict):
                         for parameter in response_actioninfo_url.dict["Parameters"]:
                             if ("Name" in parameter) and ("AllowableValues" in parameter):
                                body[parameter["Name"]] = parameter["AllowableValues"][0]
 
                 # Reset bios default
-                headers = {"Content-Type":"application/json"}
+                headers = {"Content-Type":utils.CONTENT_TYPE_JSON}
                 if body:
                     response_reset_bios = REDFISH_OBJ.post(reset_bios_url, body=body, headers=headers)
                 elif "settings" in reset_bios_url:
@@ -94,10 +94,10 @@ def reset_bios_default(ip, login_account, login_password, system_id):
                     response_reset_bios = REDFISH_OBJ.post(reset_bios_url, body=body, headers=headers)
                 else:
                     response_reset_bios = REDFISH_OBJ.post(reset_bios_url, headers=headers, body=body)
-                if response_reset_bios.status in [200, 204]:
+                if response_reset_bios.status in utils.SUCCESS_200_204:
                     result = {'ret': True, 'msg': 'Reset bios default successfully'}
-                elif response_reset_bios.status == 202:
-                    task_uri = response_reset_bios.dict["@odata.id"]
+                elif response_reset_bios.status == utils.HTTP_ACCEPTED:
+                    task_uri = response_reset_bios.dict[utils.ODATA_ID]
                     result = task_monitor(REDFISH_OBJ, task_uri)
                     # Delete the task when the task state is completed without any warning
                     if result["ret"] is True and "Completed" == result["task_state"] and result["msg"] == "":
@@ -141,7 +141,7 @@ def task_monitor(REDFISH_OBJ, task_uri):
 
     while True:
         response_task_uri = REDFISH_OBJ.get(task_uri, None)
-        if response_task_uri.status == 200:
+        if response_task_uri.status == utils.HTTP_OK:
             task_state = response_task_uri.dict["TaskState"]
 
             if "Messages" in response_task_uri.dict:

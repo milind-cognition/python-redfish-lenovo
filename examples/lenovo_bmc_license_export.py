@@ -47,9 +47,9 @@ def lenovo_bmc_license_export(ip, login_account, login_password, license_file):
         return result
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -60,11 +60,10 @@ def lenovo_bmc_license_export(ip, login_account, login_password, license_file):
         return result
 
     # Get ServiceBase resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-    if response_base_url.status != 200:
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+    if response_base_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-            '/redfish/v1', response_base_url.status, error_message)}
+        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
     
@@ -74,9 +73,9 @@ def lenovo_bmc_license_export(ip, login_account, login_password, license_file):
         return result
 
     # Get Manager collection resource
-    manager_url = response_base_url.dict['Managers']['@odata.id']
+    manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     response_manager_url = REDFISH_OBJ.get(manager_url, None)
-    if response_manager_url.status != 200:
+    if response_manager_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_manager_url)
         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
             manager_url, response_manager_url.status, error_message)}
@@ -85,9 +84,9 @@ def lenovo_bmc_license_export(ip, login_account, login_password, license_file):
 
     # Get Manager resource
     for request in response_manager_url.dict['Members']:
-        request_url = request['@odata.id']
+        request_url = request[utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -96,12 +95,12 @@ def lenovo_bmc_license_export(ip, login_account, login_password, license_file):
 
         # Get bmc license url
         if 'Oem' in response_url.dict and 'Lenovo' in response_url.dict['Oem'] and 'FoD' in response_url.dict['Oem']['Lenovo']:
-            request_url = response_url.dict['Oem']['Lenovo']['FoD']['@odata.id']
+            request_url = response_url.dict['Oem']['Lenovo']['FoD'][utils.ODATA_ID]
         else:
             break
 
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -112,9 +111,9 @@ def lenovo_bmc_license_export(ip, login_account, login_password, license_file):
             break
 
         # Get license key collection
-        request_url = response_url.dict['Keys']['@odata.id']
+        request_url = response_url.dict['Keys'][utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -124,9 +123,9 @@ def lenovo_bmc_license_export(ip, login_account, login_password, license_file):
         if 'Members' in response_url.dict:
             keylink_collection = response_url.dict['Members']
             for keylink in keylink_collection:
-                request_url = keylink['@odata.id']
+                request_url = keylink[utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
-                if response_url.status != 200:
+                if response_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                         request_url, response_url.status, error_message)}

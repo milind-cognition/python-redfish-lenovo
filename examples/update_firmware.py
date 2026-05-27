@@ -61,12 +61,12 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
     :returns: returns firmware updating result
     """
     # Connect using the address, account name, and password
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Create a REDFISH object
         result = {}
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
         traceback.print_exc()
@@ -75,13 +75,13 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
 
     try:
         # Get ServiceRoot resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_update_service_url
-        if response_base_url.status == 200:
-            update_service_url = response_base_url.dict['UpdateService']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            update_service_url = response_base_url.dict['UpdateService'][utils.ODATA_ID]
         else:
             message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % ('/redfish/v1', response_base_url.status, message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (utils.REDFISH_API_PREFIX, response_base_url.status, message)}
             return result
         # Define an anonymous function formatting parameter
         result = check_param(fsprotocol, fsip, fsport, fsdir, image, imageurl, fsusername, fspassword)
@@ -92,10 +92,10 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
         fsprotocol,fsport,fsdir,fsip,image,fsusername,fspassword = image_info
         
         response_update_service_url = REDFISH_OBJ.get(update_service_url, None)
-        if response_update_service_url.status == 200:
+        if response_update_service_url.status == utils.HTTP_OK:
             # Update firmware via local payload
             if fsprotocol.lower() == "httppush" and 'MultipartHttpPushUri' not in response_update_service_url.dict.keys():
-                headers = {"Content-Type":"application/octet-stream"}
+                headers = {"Content-Type":utils.CONTENT_TYPE_OCTET_STREAM}
 
                 firmware_update_url =  login_host + response_update_service_url.dict["HttpPushUri"]
                 if os.path.isdir(fsdir):
@@ -107,7 +107,7 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
                 if targets:
                     body["HttpPushUriTargets"] = targets
                     response = REDFISH_OBJ.patch(update_service_url, body=body)
-                    if response.status == 200:
+                    if response.status == utils.HTTP_OK:
                         targets = response.dict["HttpPushUriTargets"]
                         print("HttpPushUriTargets is %s" %targets)
                     else:
@@ -141,15 +141,15 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
                     if "BMC-Backup" not in targets[0]:
                         result = {'ret':False,"msg":"If firmware update target is backup image of BMC, please specify targets as BMC-Backup, otherwise targets parameter is needless."}
                         return result
-                    multipart_target = login_host + "/redfish/v1/UpdateService/FirmwareInventory/BMC-Backup"
+                    multipart_target = login_host + utils.REDFISH_API_PREFIX + "/UpdateService/FirmwareInventory/BMC-Backup"
                     BMC_parameters = {'Targets': [multipart_target]}
                     print("MultipartHttpPushUriTargets is %s" % [multipart_target])
                 else:
                     multipart_target = ''
                     BMC_parameters = {'Targets': []}
                 files = {
-                    'UpdateParameters': (multipart_target, json.dumps(BMC_parameters), 'application/json'),
-                    'UpdateFile': (image, F_image, 'application/octet-stream')
+                    'UpdateParameters': (multipart_target, json.dumps(BMC_parameters), utils.CONTENT_TYPE_JSON),
+                    'UpdateFile': (image, F_image, utils.CONTENT_TYPE_OCTET_STREAM)
                 }
                 # Set BMC access credential
                 auth = HTTPBasicAuth(login_account,login_password)
@@ -174,15 +174,15 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
                 # The property VerifyRemoteServerCertificate exists
                 if fsprotocol.lower() == "https" and "VerifyRemoteServerCertificate" in response_update_service_url.dict and "RemoteServerCertificates" in response_update_service_url.dict:
                     if response_update_service_url.dict["VerifyRemoteServerCertificate"] is True:
-                        remote_url = response_update_service_url.dict["RemoteServerCertificates"]["@odata.id"]
+                        remote_url = response_update_service_url.dict["RemoteServerCertificates"][utils.ODATA_ID]
                         remote_response = REDFISH_OBJ.get(remote_url, None)
-                        if remote_response.status != 200:
+                        if remote_response.status != utils.HTTP_OK:
                             message = utils.get_extended_error(remote_response)
                             result = {'ret': False,
                                       'msg': "Url '%s' response Error code %s, \nError message :%s" % (
                                           remote_url, remote_response.status, message)}
                             return result
-                        if remote_response.dict["Members@odata.count"] == 0:
+                        if remote_response.dict[utils.ODATA_COUNT] == 0:
                             result = {"ret": False,
                                       "msg": "Target server require certificate verification of HTTPS file server. Please go to 'lenovo_httpfs_certificate_import.py' script to upload the certificate."}
                             return result
@@ -214,9 +214,9 @@ def update_firmware(ip, login_account, login_password, image, targets, fsprotoco
                 return result
             elif response_code == 202:
                 if fsprotocol.lower() == "httppush":
-                    task_uri = firmware_update_response.json()['@odata.id']
+                    task_uri = firmware_update_response.json()[utils.ODATA_ID]
                 else:
-                    task_uri = firmware_update_response.dict['@odata.id']
+                    task_uri = firmware_update_response.dict[utils.ODATA_ID]
                 if applytime and applytime != 'Immediate':
                     task_id = task_uri.split('/')[-1]
                     if applytime == 'OnReset':
@@ -312,7 +312,7 @@ def task_monitor(REDFISH_OBJ, task_uri):
     job_url = None
     while True:
         response_task_uri = REDFISH_OBJ.get(task_uri, None)
-        if response_task_uri.status == 200:
+        if response_task_uri.status == utils.HTTP_OK:
             task_state = response_task_uri.dict["TaskState"]
             if 'Messages' in response_task_uri.dict:
                 messages = response_task_uri.dict['Messages']
@@ -353,7 +353,7 @@ def task_monitor(REDFISH_OBJ, task_uri):
                     'Messages: %s' %str(messages) if messages != [] else '')
                 return result
         else:
-            if response_task_uri.status == 503 and num_503 < 3:
+            if response_task_uri.status == utils.HTTP_SERVICE_UNAVAILABLE and num_503 < 3:
                 num_503 += 1
                 continue
             else:
@@ -372,7 +372,7 @@ def job_monitor(REDFISH_OBJ, job_uri):
     num_503 = 0
     while True:
         response_job_uri = REDFISH_OBJ.get(job_uri, None)
-        if response_job_uri.status == 200:
+        if response_job_uri.status == utils.HTTP_OK:
             job_state = response_job_uri.dict["JobState"]
             if 'Messages' in response_job_uri.dict:
                 messages = response_job_uri.dict['Messages']
@@ -396,7 +396,7 @@ def job_monitor(REDFISH_OBJ, job_uri):
                     'Messages: %s' %str(messages) if messages != [] else '')
                 return result
         else:
-            if response_job_uri.status == 503 and num_503 < 3:
+            if response_job_uri.status == utils.HTTP_SERVICE_UNAVAILABLE and num_503 < 3:
                 num_503 += 1
                 continue
             else:

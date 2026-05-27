@@ -39,12 +39,12 @@ def del_event_subscriptions(ip, login_account, login_password,option_command):
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -55,22 +55,22 @@ def del_event_subscriptions(ip, login_account, login_password,option_command):
         return result
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status == 200:
-            event_url = response_base_url.dict["EventService"]["@odata.id"]
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            event_url = response_base_url.dict["EventService"][utils.ODATA_ID]
             response_event_url = REDFISH_OBJ.get(event_url,None)
-            if response_event_url.status == 200:
-                subscriptions_url = response_event_url.dict["Subscriptions"]["@odata.id"]
+            if response_event_url.status == utils.HTTP_OK:
+                subscriptions_url = response_event_url.dict["Subscriptions"][utils.ODATA_ID]
                 response_subscriptions_url = REDFISH_OBJ.get(subscriptions_url,None)
-                if response_subscriptions_url.status == 200:
-                    headers = {"Content-Type": "application/json"}
+                if response_subscriptions_url.status == utils.HTTP_OK:
+                    headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
                     delete_url_list = []
                     for item in  response_subscriptions_url.dict["Members"]:
-                        tmp_url = item["@odata.id"]
+                        tmp_url = item[utils.ODATA_ID]
                         for key in option_command:
                             if key == "destination":
                                 response_tmp_url = REDFISH_OBJ.get(tmp_url, None)
-                                if response_tmp_url.status == 200:
+                                if response_tmp_url.status == utils.HTTP_OK:
                                     if option_command[key] in response_tmp_url.dict["Destination"]:
                                         delete_url_list.append(tmp_url)
                                 else:
@@ -91,7 +91,7 @@ def del_event_subscriptions(ip, login_account, login_password,option_command):
                     else:
                         for delelte_url in delete_url_list:
                             response_del_subscriptions = REDFISH_OBJ.delete(delelte_url, headers=headers)
-                            if response_del_subscriptions.status == 200 or response_del_subscriptions.status == 204:
+                            if response_del_subscriptions.status == utils.HTTP_OK or response_del_subscriptions.status == utils.HTTP_NO_CONTENT:
                                 result = {"ret": True, "msg": "Del event subscriptions successfully"}
                             else:
                                 error_message = utils.get_extended_error(response_del_subscriptions)
@@ -111,8 +111,7 @@ def del_event_subscriptions(ip, login_account, login_password,option_command):
                 return result
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
     except Exception as e:
         traceback.print_exc()

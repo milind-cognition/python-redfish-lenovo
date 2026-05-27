@@ -42,11 +42,11 @@ def set_bmc_vlanid(ip, login_account, login_password, vlanid, vlanEnable):
     :returns: returns set manager vlanid result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://"+ip
+    login_host = utils.HTTPS_PREFIX + ip
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
     # Login into the server and create a session
     try:
         REDFISH_OBJ.login(auth=utils.g_AUTH)
@@ -57,34 +57,34 @@ def set_bmc_vlanid(ip, login_account, login_password, vlanid, vlanEnable):
 
     try:
         # GET the managers url
-        base_url = "/redfish/v1"
+        base_url = utils.REDFISH_API_PREFIX
         response_base_url = REDFISH_OBJ.get(base_url, None)
-        if response_base_url.status == 200:
-            managers_url = response_base_url.dict['Managers']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         else:
             result = {'ret': False, 'msg': "response base url Error code %s" % response_base_url.status}
             REDFISH_OBJ.logout()
             return result
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status == 200:
-            count = response_managers_url.dict["Members@odata.count"]
+        if response_managers_url.status == utils.HTTP_OK:
+            count = response_managers_url.dict[utils.ODATA_COUNT]
             for i in range(count):
-                manager_url = response_managers_url.dict['Members'][i]['@odata.id']
+                manager_url = response_managers_url.dict['Members'][i][utils.ODATA_ID]
                 response_manager_url = REDFISH_OBJ.get(manager_url, None)
 
                 # Get the ethernet interface url
-                if response_manager_url.status == 200:
-                    ethernet_interface = response_manager_url.dict['EthernetInterfaces']['@odata.id']
+                if response_manager_url.status == utils.HTTP_OK:
+                    ethernet_interface = response_manager_url.dict['EthernetInterfaces'][utils.ODATA_ID]
                     response_ethernet_interface = REDFISH_OBJ.get(ethernet_interface, None)
-                    if response_ethernet_interface.status == 200:
+                    if response_ethernet_interface.status == utils.HTTP_OK:
                         vlan_found = False
-                        for i in range(response_ethernet_interface.dict['Members@odata.count']):
-                            interface_url = response_ethernet_interface.dict['Members'][i]['@odata.id']
+                        for i in range(response_ethernet_interface.dict[utils.ODATA_COUNT]):
+                            interface_url = response_ethernet_interface.dict['Members'][i][utils.ODATA_ID]
                             if "NIC" in interface_url or "eth" in interface_url:
 
                                 # get etag to set If-Match precondition
                                 response_interface_url = REDFISH_OBJ.get(interface_url, None)
-                                if response_interface_url.status != 200:
+                                if response_interface_url.status != utils.HTTP_OK:
                                     error_message = utils.get_extended_error(response_interface_url)
                                     result = {'ret': False, 'msg': "Url '%s' get failed. response Error code %s \nerror_message: %s" % (
                                         interface_url, response_interface_url.status, error_message)}
@@ -103,7 +103,7 @@ def set_bmc_vlanid(ip, login_account, login_password, vlanid, vlanEnable):
                                 ivlanid = int(vlanid)
                                 parameter = {"VLAN":{"VLANId":ivlanid,"VLANEnable": bool(int(vlanEnable))}}
                                 response_interface_url = REDFISH_OBJ.patch(interface_url, body=parameter, headers=headers)
-                                if response_interface_url.status in [200,204]:
+                                if response_interface_url.status in utils.SUCCESS_200_204:
                                     result = {'ret': True, 'msg': "set BMC vlanid successfully"}
                                 else:
                                     error_message = utils.get_extended_error(response_interface_url)

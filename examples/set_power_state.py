@@ -42,12 +42,12 @@ def set_power_state(ip, login_account, login_password, system_id, reset_type):
     :returns: returns reset system type result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -57,7 +57,7 @@ def set_power_state(ip, login_account, login_password, system_id, reset_type):
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id,  REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id,  REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             REDFISH_OBJ.logout()
@@ -66,7 +66,7 @@ def set_power_state(ip, login_account, login_password, system_id, reset_type):
             system_url = system[i]
             # GET the ComputerSystem resource
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Find the Reset Action target URL
                 target_url = response_system_url.dict["Actions"]["#ComputerSystem.Reset"]["target"]
                 # Prepare POST body
@@ -74,7 +74,7 @@ def set_power_state(ip, login_account, login_password, system_id, reset_type):
                 # POST Reset Action
                 post_response = REDFISH_OBJ.post(target_url, body=post_body)
                 # If Response return 200/OK, return successful , else print the response Error code
-                if post_response.status in [200, 202, 204]:
+                if post_response.status in utils.SUCCESS_200_202_204:
                     result = {'ret': True, 'msg': "reset system '%s' successful" % reset_type}
                 else:
                     error_message = utils.get_extended_error(post_response)

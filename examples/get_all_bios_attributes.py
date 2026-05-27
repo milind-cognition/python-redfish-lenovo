@@ -46,9 +46,9 @@ def get_all_bios_attributes(ip, login_account, login_password, system_id, bios_g
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -57,7 +57,7 @@ def get_all_bios_attributes(ip, login_account, login_password, system_id, bios_g
         return result
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             REDFISH_OBJ.logout()
@@ -66,24 +66,24 @@ def get_all_bios_attributes(ip, login_account, login_password, system_id, bios_g
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Get the current url
-                bios_url = response_system_url.dict['Bios']['@odata.id']
+                bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
             else:
                 result = {'ret': False, 'msg': "response system url Error code %s" % response_system_url.status}
                 REDFISH_OBJ.logout()
                 return result
             response_bios_url = REDFISH_OBJ.get(bios_url, None)
-            if response_bios_url.status == 200:
+            if response_bios_url.status == utils.HTTP_OK:
                 if bios_get == "current":
                     # Get the bios url resource
                     attribute = response_bios_url.dict['Attributes']
                     attributes.append(attribute)
                 elif bios_get == "pending":
                     # Get pending url
-                    pending_url = response_bios_url.dict['@Redfish.Settings']['SettingsObject']['@odata.id']
+                    pending_url = response_bios_url.dict['@Redfish.Settings']['SettingsObject'][utils.ODATA_ID]
                     response_pending_url = REDFISH_OBJ.get(pending_url, None)
-                    if response_pending_url.status == 200:
+                    if response_pending_url.status == utils.HTTP_OK:
                         # Get the pending url resource
                         if 'Attributes' in response_pending_url.dict:
                             pending_attribute = response_pending_url.dict['Attributes']

@@ -40,12 +40,12 @@ def get_system_reset_types(ip, login_account, login_password, system_id):
     :returns: returns reset types when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -54,7 +54,7 @@ def get_system_reset_types(ip, login_account, login_password, system_id):
         return result
     # GET the ComputerSystem resource
     reset_details = []
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -62,7 +62,7 @@ def get_system_reset_types(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status == 200:
+        if response_system_url.status == utils.HTTP_OK:
             # check whether Reset is supported
             if ("Actions" not in response_system_url.dict) or ("#ComputerSystem.Reset" not in response_system_url.dict["Actions"]):
                 result = {'ret': False, 'msg': "Reset action is not supported."}
@@ -78,7 +78,7 @@ def get_system_reset_types(ip, login_account, login_password, system_id):
             elif "@Redfish.ActionInfo" in response_system_url.dict["Actions"]["#ComputerSystem.Reset"]:
                 actioninfo_url = response_system_url.dict["Actions"]["#ComputerSystem.Reset"]["@Redfish.ActionInfo"]
                 response_actioninfo_url = REDFISH_OBJ.get(actioninfo_url, None)
-                if response_actioninfo_url.status == 200:
+                if response_actioninfo_url.status == utils.HTTP_OK:
                     if "Parameters" in response_actioninfo_url.dict:
                         for parameter in response_actioninfo_url.dict["Parameters"]:
                             if ("Name" in parameter) and (parameter["Name"] == "ResetType"):

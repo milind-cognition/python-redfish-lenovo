@@ -40,12 +40,12 @@ def disable_secure_boot(ip, login_account, login_password, system_id):
     :returns: returns enable secure boot result when succeeded or error message when failed
     """
     result = {}
-    login_host = 'https://' + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -53,7 +53,7 @@ def disable_secure_boot(ip, login_account, login_password, system_id):
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct\n"}
         return result
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -62,7 +62,7 @@ def disable_secure_boot(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status != 200:
+        if response_system_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_system_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                 system_url, response_system_url.status, error_message)}
@@ -71,10 +71,10 @@ def disable_secure_boot(ip, login_account, login_password, system_id):
 
         if 'SecureBoot' in response_system_url.dict:
             # Get the SecureBoot resource url
-            secureboot_url = response_system_url.dict['SecureBoot']['@odata.id']
+            secureboot_url = response_system_url.dict['SecureBoot'][utils.ODATA_ID]
             # get etag to set If-Match precondition
             response_secureboot_url = REDFISH_OBJ.get(secureboot_url, None)
-            if response_secureboot_url.status != 200:
+            if response_secureboot_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_secureboot_url)
                 result = {'ret': False, 'msg': "Url '%s' get failed. response Error code %s \nerror_message: %s" % (
                     secureboot_url, response_secureboot_url.status, error_message)}
@@ -89,7 +89,7 @@ def disable_secure_boot(ip, login_account, login_password, system_id):
             secure_boot_enable = False
             parameter = {"SecureBootEnable": secure_boot_enable}
             response_secureboot = REDFISH_OBJ.patch(secureboot_url, body=parameter, headers=headers)
-            if response_secureboot.status in [200,204]:
+            if response_secureboot.status in utils.SUCCESS_200_204:
                 result = {'ret': True,
                           'msg': "PATCH command successfully completed. SecureBootEnable has been set to False, it will take effect after system reboot."}
             else:

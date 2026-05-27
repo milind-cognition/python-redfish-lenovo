@@ -37,12 +37,12 @@ def get_chassis_indicator_led(ip, login_account, login_password):
     :returns: returns get chassis indicator led status when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -52,26 +52,26 @@ def get_chassis_indicator_led(ip, login_account, login_password):
 
     try:
         # Get ComputerBase resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            chassis_url = response_base_url.dict['Chassis']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            chassis_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
             return result
 
         # Get response chassis url resource
         response_chassis_url = REDFISH_OBJ.get(chassis_url, None)
-        if response_chassis_url.status == 200:
+        if response_chassis_url.status == utils.HTTP_OK:
             # Get the LED status
-            for i in range(response_chassis_url.dict['Members@odata.count']):
+            for i in range(response_chassis_url.dict[utils.ODATA_COUNT]):
                 led_status = {}
-                led_url = response_chassis_url.dict['Members'][i]['@odata.id']
+                led_url = response_chassis_url.dict['Members'][i][utils.ODATA_ID]
                 response_led_url = REDFISH_OBJ.get(led_url, None)
-                if response_led_url.status == 200:
-                    if response_chassis_url.dict['Members@odata.count'] > 1 and 'IndicatorLED' not in response_led_url.dict:
+                if response_led_url.status == utils.HTTP_OK:
+                    if response_chassis_url.dict[utils.ODATA_COUNT] > 1 and 'IndicatorLED' not in response_led_url.dict:
                         continue
                     led_status["indicatorLED"] = response_led_url.dict['IndicatorLED']
                     result = {'ret': True, 'msg': led_status}

@@ -38,18 +38,18 @@ def set_custom_role_privileges(REDFISH_OBJ,response_account_service_url,roleid,a
             result = {'ret': False, 'msg': "custom privileges %s out of rang %s" %(auth, str(rang_custom_auth))}
             return result
         list_auth.append(auth)
-    roles_url = response_account_service_url.dict['Roles']['@odata.id']
+    roles_url = response_account_service_url.dict['Roles'][utils.ODATA_ID]
     response_roles_url = REDFISH_OBJ.get(roles_url, None)
-    if response_roles_url.status == 200:
-        max_role_num = response_roles_url.dict["Members@odata.count"]
+    if response_roles_url.status == utils.HTTP_OK:
+        max_role_num = response_roles_url.dict[utils.ODATA_COUNT]
         list_role_url = []
         for i in range(max_role_num):
-            role_url = response_roles_url.dict["Members"][i]["@odata.id"]
+            role_url = response_roles_url.dict["Members"][i][utils.ODATA_ID]
             list_role_url.append(role_url)
         dst_role_url = ""
         for role_url in list_role_url:
             response_role_url = REDFISH_OBJ.get(role_url, None)
-            if response_role_url.status == 200:
+            if response_role_url.status == utils.HTTP_OK:
                 role_username = response_role_url.dict["Name"]
                 if role_username == roleid:
                     dst_role_url = role_url
@@ -61,14 +61,14 @@ def set_custom_role_privileges(REDFISH_OBJ,response_account_service_url,roleid,a
             result = {'ret': False, 'msg': "roles is not existed"}
             return result
         response_role_url = REDFISH_OBJ.get(dst_role_url, None)
-        if response_role_url.status != 200:
+        if response_role_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response role url Error code %s" % response_role_url.status}
             return result
         parameter = {
             "OemPrivileges": list_auth
         }
         response_update_role_url = REDFISH_OBJ.patch(dst_role_url, body=parameter)
-        if response_update_role_url.status in [200, 204]:
+        if response_update_role_url.status in utils.SUCCESS_200_204:
             result = {'ret': True, 'msg': "update role auth successful"}
             return result
         else:
@@ -101,8 +101,8 @@ def set_tsm_privileges(ip, login_account, login_password, username, kvm, vm):
     :type vm: int
     :returns: returns result with messages when succeeded or failed
     """
-    login_host = "https://" + ip
-    headers = {"Content-Type": "application/json"}
+    login_host = utils.HTTPS_PREFIX + ip
+    headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
     session_url = login_host + "/api/session"
     body = {'username':login_account,'password':login_password}
     # Create session connection
@@ -110,8 +110,8 @@ def set_tsm_privileges(ip, login_account, login_password, username, kvm, vm):
     s = requests.session()
     response = s.post(session_url, headers=headers, data=json.dumps(body), verify=False)
     json_response = json.loads(response.content)
-    if response.status_code == 200:
-        h = {"X-CSRFTOKEN": "%s" % (json_response["CSRFToken"]), "Content-Type": "application/json"}
+    if response.status_code == utils.HTTP_OK:
+        h = {"X-CSRFTOKEN": "%s" % (json_response["CSRFToken"]), "Content-Type": utils.CONTENT_TYPE_JSON}
         # Get user list and find if username exist
         user_list_url = login_host + "/api/settings/users"
         response_user_list_uri = s.get(user_list_url, headers=h, cookies=s.cookies.get_dict(), verify=False)
@@ -130,7 +130,7 @@ def set_tsm_privileges(ip, login_account, login_password, username, kvm, vm):
         user['kvm'] = kvm
         user['vmedia'] = vm
         response_put_uri = s.put(user_url, headers=h, data=json.dumps(user), cookies=s.cookies.get_dict(), verify=False)
-        if response_put_uri.status_code == 200:
+        if response_put_uri.status_code == utils.HTTP_OK:
             result = {'ret': True, 'msg': "Success to set KVM or VM access privileges."}
         else:
             result = {'ret': False, 'msg': "Failed to set KVM or VM access privileges, response code  %s" % response_put_uri.status_code}
@@ -168,9 +168,9 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -181,36 +181,35 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
     # Get ServiceBase resource
     try:
         # Get /redfish/v1
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict['AccountService']['@odata.id']
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         # Get /redfish/v1/AccountService
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status != 200:
+        if response_account_service_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 account_service_url, response_account_service_url.status, error_message)}
             return result
 
         # Get /redfish/v1/AccountService/Accounts
-        accounts_url = response_account_service_url.dict['Accounts']['@odata.id']
+        accounts_url = response_account_service_url.dict['Accounts'][utils.ODATA_ID]
         response_accounts_url = REDFISH_OBJ.get(accounts_url, None)
-        if response_accounts_url.status != 200:
+        if response_accounts_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_accounts_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 accounts_url, response_accounts_url.status, error_message)}
             return result
 
         # Check allow account types
-        one_account_url = response_accounts_url.dict['Members'][0]['@odata.id']
+        one_account_url = response_accounts_url.dict['Members'][0][utils.ODATA_ID]
         response_one_account_url = REDFISH_OBJ.get(one_account_url, None)
-        if response_one_account_url.status != 200:
+        if response_one_account_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_one_account_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 one_account_url, response_one_account_url.status, error_message)}
@@ -273,7 +272,7 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
                         "RoleId":rolename
                     }
                 response_create_url = REDFISH_OBJ.post(accounts_url, body=parameter, headers=headers)
-                if response_create_url.status == 200 or response_create_url.status == 201 or response_create_url.status == 204:
+                if response_create_url.status == utils.HTTP_OK or response_create_url.status == utils.HTTP_CREATED or response_create_url.status == utils.HTTP_NO_CONTENT:
                     result = {'ret': True, 'msg': "create new user successful."}
                     if kvm_privilege or vm_privilege:
                         result_set = set_tsm_privileges(ip, login_account, login_password, username, kvm=kvm_privilege, vm=vm_privilege)
@@ -287,10 +286,10 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
                     return result
 
         if create_mode == "PATCH_Action":
-                max_account_num = response_accounts_url.dict["Members@odata.count"]
+                max_account_num = response_accounts_url.dict[utils.ODATA_COUNT]
                 list_account_url = []
                 for i in range(max_account_num):
-                    account_url = response_accounts_url.dict["Members"][i]["@odata.id"]
+                    account_url = response_accounts_url.dict["Members"][i][utils.ODATA_ID]
                     list_account_url.append(account_url)
                 first_empty_account = ""
                 flag = False
@@ -301,13 +300,13 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
                 for account_url in list_account_url:
                     num = num + 1
                     response_accounts_url = REDFISH_OBJ.get(account_url, None)
-                    if response_accounts_url.status == 200:
+                    if response_accounts_url.status == utils.HTTP_OK:
                         account_username = response_accounts_url.dict["UserName"]
                         if account_username == "" and flag is False:
                             first_empty_account = account_url
                             flag = True
                             user_pos = num
-                            roleuri = response_accounts_url.dict["Links"]["Role"]["@odata.id"]
+                            roleuri = response_accounts_url.dict["Links"]["Role"][utils.ODATA_ID]
                         elif account_username == username:
                             result = {'ret': False, 'msg': "Username %s is existed" %username}
                             return result
@@ -333,10 +332,10 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
                     if result['ret'] == False:
                         return result
                     if rolename not in roleuri:
-                        links_role = {"Role":{"@odata.id": "/redfish/v1/AccountService/Roles/"+rolename}}
+                        links_role = {"Role":{utils.ODATA_ID: utils.REDFISH_API_PREFIX + "/AccountService/Roles/"+rolename}}
                 #create new user account
                 response_empty_account_url = REDFISH_OBJ.get(first_empty_account, None)
-                if response_empty_account_url.status != 200:
+                if response_empty_account_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_empty_account_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                         first_empty_account, response_empty_account_url.status, error_message)}
@@ -362,7 +361,7 @@ def lenovo_create_bmc_user(ip, login_account, login_password, username, password
                         "RoleId": rolename
                         }
                 response_create_url = REDFISH_OBJ.patch(first_empty_account, body=parameter, headers=headers)
-                if response_create_url.status in [200, 204]:
+                if response_create_url.status in utils.SUCCESS_200_204:
                     result = {'ret': True, 'msg': "Created new user successfully"}
                     return result
                 else:

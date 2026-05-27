@@ -57,11 +57,11 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
     if result["ret"] is False:
         return result
 
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -73,19 +73,18 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
     # Get ServiceBase resource
     try:
         # Get response_base_url
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         flag_try_standard_api_first = True
         if flag_try_standard_api_first:
             # Use standard API for LDAP in AccountService first
-            accounts_url = response_base_url.dict['AccountService']['@odata.id']
+            accounts_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
             response_accounts_url = REDFISH_OBJ.get(accounts_url, None)
-            if response_accounts_url.status != 200:
+            if response_accounts_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_accounts_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ( 
                     accounts_url, response_accounts_url.status, error_message)}
@@ -118,7 +117,7 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
                 request_body = {'LDAP': body}
                 headers = {"If-Match": "*"}
                 response_ldap_client = REDFISH_OBJ.patch(ldap_client_uri, body=request_body, headers=headers)
-                if response_ldap_client.status in [200, 204]:
+                if response_ldap_client.status in utils.SUCCESS_200_204:
                     result =  {"ret": True, "msg":"Ldap server was successfully configured"}
                     return result
                 else:
@@ -149,7 +148,7 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
                 request_body = {'LDAP': body}
                 headers = {"If-Match": "*"}
                 response_ldap_client = REDFISH_OBJ.patch(ldap_client_uri, body=request_body, headers=headers)
-                if response_ldap_client.status in [200, 204]:
+                if response_ldap_client.status in utils.SUCCESS_200_204:
                     result =  {"ret": True, "msg":"Ldap server was successfully configured"}
                     return result
                 else:
@@ -159,9 +158,9 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
                     return result
 
         # Use Oem API /redfish/v1/Managers/1/NetworkProtocol/Oem/Lenovo/LDAPClient
-        managers_url = response_base_url.dict['Managers']['@odata.id']
+        managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status != 200:
+        if response_managers_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_managers_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 managers_url, response_managers_url.status, error_message)}
@@ -169,9 +168,9 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
 
         for request in response_managers_url.dict['Members']:
             # Access /redfish/v1/Managers/1
-            request_url = request['@odata.id']
+            request_url = request[utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     request_url, response_url.status, error_message)}
@@ -179,9 +178,9 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
             # Access /redfish/v1/Managers/1/NetworkProtocol
             if "NetworkProtocol" not in response_url.dict:
                 continue
-            network_protocol_url = response_url.dict["NetworkProtocol"]['@odata.id']
+            network_protocol_url = response_url.dict["NetworkProtocol"][utils.ODATA_ID]
             response_network_protocol_url = REDFISH_OBJ.get(network_protocol_url, None)
-            if response_network_protocol_url.status != 200:
+            if response_network_protocol_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_network_protocol_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     network_protocol_url, response_network_protocol_url.status, error_message)}
@@ -191,7 +190,7 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
                 continue
             if response_network_protocol_url.dict["Oem"] and "Lenovo" in response_network_protocol_url.dict["Oem"]:
                 if "LDAPClient" in response_network_protocol_url.dict["Oem"]["Lenovo"]:
-                    ldap_client_uri = response_network_protocol_url.dict["Oem"]["Lenovo"]["LDAPClient"]["@odata.id"]
+                    ldap_client_uri = response_network_protocol_url.dict["Oem"]["Lenovo"]["LDAPClient"][utils.ODATA_ID]
                     # Build request body for set ldap server
                     body = {}
                     if client_distinguished_name is None or client_distinguished_name == '':
@@ -227,7 +226,7 @@ def lenovo_set_bmc_external_ldap(ip, login_account, login_password, ldapserver, 
                     # Patch the new LDAP setting
                     request_body = body
                     response_ldap_client = REDFISH_OBJ.patch(ldap_client_uri, body=request_body)
-                    if response_ldap_client.status in [200, 204]:
+                    if response_ldap_client.status in utils.SUCCESS_200_204:
                         result =  {"ret": True, "msg":"Ldap server was successfully configured"}
                         return result
                     else:

@@ -59,13 +59,13 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
     :returns: returns mount media iso result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     # Login into the server
     try:
         # Connect using the address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         REDFISH_OBJ.login(auth="basic")
     except:
         traceback.print_exc()
@@ -74,34 +74,34 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
 
     try:
         # Get ServiceRoot resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
 
         # Get base url response
         root_virtual_media_urls = []
-        if response_base_url.status == 200:
+        if response_base_url.status == utils.HTTP_OK:
             model = utils.get_system_model(response_base_url, REDFISH_OBJ)
-            systems_url = response_base_url.dict['Systems']['@odata.id']
+            systems_url = response_base_url.dict['Systems'][utils.ODATA_ID]
             root_virtual_media_urls.append(systems_url)
-            managers_url = response_base_url.dict['Managers']['@odata.id']
+            managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
             root_virtual_media_urls.append(managers_url)
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': " Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
-            response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': " Url '%s' response Error code %s \nerror_message: %s" % (
+            utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
         # Get managers/systems url resource
         for root in root_virtual_media_urls:
             response_url = REDFISH_OBJ.get(root, None)
-            if response_url.status == 200:
-                count = response_url.dict['Members@odata.count']
+            if response_url.status == utils.HTTP_OK:
+                count = response_url.dict[utils.ODATA_COUNT]
                 for i in range(count):
-                    manager_url = response_url.dict['Members'][i]['@odata.id']
+                    manager_url = response_url.dict['Members'][i][utils.ODATA_ID]
                     response_x_url = REDFISH_OBJ.get(manager_url, None)
                     virtual_media_url = ""
-                    if response_x_url.status == 200:
+                    if response_x_url.status == utils.HTTP_OK:
                         # Get the virtual media url
                         if "VirtualMedia" in response_x_url.dict.keys():
-                            virtual_media_url = response_x_url.dict['VirtualMedia']['@odata.id']
+                            virtual_media_url = response_x_url.dict['VirtualMedia'][utils.ODATA_ID]
                     else:
                         error_message = utils.get_extended_error(response_x_url)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -112,7 +112,7 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
                     # For the latest XCC Firmware(version is 2.5 and above), there are 10 predefined members
                     if virtual_media_url != "":
                         response_virtual_media = REDFISH_OBJ.get(virtual_media_url, None)
-                        if response_virtual_media.status == 200:
+                        if response_virtual_media.status == utils.HTTP_OK:
                             members_list = response_virtual_media.dict["Members"]
                         else:
                             error_message = utils.get_extended_error(response_virtual_media)
@@ -135,10 +135,10 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
 
                         # Get the members url from the members list
                         for members in members_list:
-                            members_url = members["@odata.id"]
+                            members_url = members[utils.ODATA_ID]
                             # Get the mount image name from the members response resource
                             response_members = REDFISH_OBJ.get(members_url, None)
-                            if response_members.status == 200:
+                            if response_members.status == utils.HTTP_OK:
                                 image_name = response_members.dict["ImageName"]
                             else:
                                 error_message = utils.get_extended_error(response_members)
@@ -171,7 +171,7 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
                                 else:
                                     body = {"Image": image_uri, "WriteProtected": bool(writeprotocol), "Inserted": bool(inserted)}
                                 response = REDFISH_OBJ.patch(members_url, body=body)
-                                if response.status in [200, 201, 204]:
+                                if response.status in utils.SUCCESS_200_201_204:
                                     result = {'ret': True, 'msg': "'%s' mount successfully" % image}
                                     return result
                                 else:
@@ -202,11 +202,11 @@ def mount_virtual_media(ip, login_account, login_password, fsprotocol, fsip, fsp
                                             body = {"Image": image_uri, "TransferProtocolType": fsprotocol.upper(),
                                                     "UserName": fsusername, "Password": fspassword}
                                         response_insert = REDFISH_OBJ.post(insert_url, body=body)
-                                        if response_insert.status in [200, 201, 204]:
+                                        if response_insert.status in utils.SUCCESS_200_201_204:
                                             result = {'ret': True, 'msg': "'%s' mount successfully" % image}
                                             return result
-                                        elif response_insert.status == 202:
-                                            task_uri = response_insert.dict['@odata.id']
+                                        elif response_insert.status == utils.HTTP_ACCEPTED:
+                                            task_uri = response_insert.dict[utils.ODATA_ID]
                                             result = utils.task_monitor(REDFISH_OBJ, task_uri)
                                             # Delete the task when the task state is completed without any warning
                                             severity = ''

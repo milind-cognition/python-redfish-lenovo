@@ -44,12 +44,12 @@ def lenovo_set_bmc_dns(ip, login_account, login_password, enabled, dnsserver, do
     :returns: returns set result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -58,20 +58,20 @@ def lenovo_set_bmc_dns(ip, login_account, login_password, enabled, dnsserver, do
         return result
 
     # Get ServiceBase resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_base_url
-    if response_base_url.status == 200:
-        manager_url = response_base_url.dict['Managers']['@odata.id']
+    if response_base_url.status == utils.HTTP_OK:
+        manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     else:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '/redfish/v1' response error code %s \nerror_message: %s" % (
+        result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
 
     # Get the manager url response resource
     response_manager_url = REDFISH_OBJ.get(manager_url, None)
-    if response_manager_url.status != 200:
+    if response_manager_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_manager_url)
         result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % ( 
             manager_url, response_manager_url.status, error_message)}
@@ -79,9 +79,9 @@ def lenovo_set_bmc_dns(ip, login_account, login_password, enabled, dnsserver, do
         return result
 
     for request in response_manager_url.dict['Members']:
-        request_url = request['@odata.id']
+        request_url = request[utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -91,9 +91,9 @@ def lenovo_set_bmc_dns(ip, login_account, login_password, enabled, dnsserver, do
         if 'NetworkProtocol' not in  response_url.dict:
             continue
 
-        request_url = request['@odata.id'] + '/NetworkProtocol/Oem/Lenovo/DNS'
+        request_url = request[utils.ODATA_ID] + '/NetworkProtocol/Oem/Lenovo/DNS'
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': 'Not support Lenovo DNS setting'}
             REDFISH_OBJ.logout()
             return result
@@ -142,14 +142,14 @@ def lenovo_set_bmc_dns(ip, login_account, login_password, enabled, dnsserver, do
         # perform set via patch
         headers = {"If-Match": "*"}
         response_url_patch = REDFISH_OBJ.patch(request_url, body=payload, headers=headers)
-        if response_url_patch.status in [200,204]:
+        if response_url_patch.status in utils.SUCCESS_200_204:
             if 'Actions' in response_url.dict:
                 if '#DNS.Reset' in response_url.dict['Actions']:
                     # For SR635 / SR655 products, need reset the DNS
                     reset_url = request_url + '/' + 'Actions' + '/' + 'DNS.reset'
                     body = {"ResetType": "restart"}
                     response_reset_url = REDFISH_OBJ.post(reset_url, body=body)
-                    if response_reset_url.status == 200:
+                    if response_reset_url.status == utils.HTTP_OK:
                         result = {'ret': True, 'msg': "Set BMC DNS config successfully.\n"
                                                       "Start to reset the DNS, may take about 1 minute..."}
                     else:

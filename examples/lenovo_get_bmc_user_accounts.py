@@ -40,12 +40,12 @@ def lenovo_get_bmc_user_accounts(ip, login_account, login_password):
     :returns: returns BMC user accounts when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -54,18 +54,18 @@ def lenovo_get_bmc_user_accounts(ip, login_account, login_password):
         return result
     try:
         # GET the Accounts resource
-        response_base_url = REDFISH_OBJ.get("/redfish/v1", None)
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict["AccountService"]["@odata.id"]
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict["AccountService"][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                 response_base_url.status, error_message)}
             return result
 
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status == 200:
-            accounts_url = response_account_service_url.dict["Accounts"]["@odata.id"]
+        if response_account_service_url.status == utils.HTTP_OK:
+            accounts_url = response_account_service_url.dict["Accounts"][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -74,9 +74,9 @@ def lenovo_get_bmc_user_accounts(ip, login_account, login_password):
 
         # Get all BMC user account
         accounts_url_response = REDFISH_OBJ.get(accounts_url, None)
-        if accounts_url_response.status == 200:
+        if accounts_url_response.status == utils.HTTP_OK:
             # Loop through Accounts and print info
-            account_count = accounts_url_response.dict["Members@odata.count"]
+            account_count = accounts_url_response.dict[utils.ODATA_COUNT]
         else:
             error_message = utils.get_extended_error(accounts_url_response)
             result = {'ret': False,
@@ -88,9 +88,9 @@ def lenovo_get_bmc_user_accounts(ip, login_account, login_password):
         user_details = []
         for x in range(0, account_count):
             bmc_user = OrderedDict()
-            account_x_url = accounts_url_response.dict["Members"][x]["@odata.id"]
+            account_x_url = accounts_url_response.dict["Members"][x][utils.ODATA_ID]
             response_account_x_url = REDFISH_OBJ.get(account_x_url, None)
-            if response_account_x_url.status == 200:
+            if response_account_x_url.status == utils.HTTP_OK:
                 # Print out account information if account is valid (UserName not blank)
                 if response_account_x_url.dict["UserName"]:
                     UserName = response_account_x_url.dict["UserName"]
@@ -113,13 +113,13 @@ def lenovo_get_bmc_user_accounts(ip, login_account, login_password):
                         bmc_user['SNMP'] = response_account_x_url.dict['SNMP']
                     # Get account privileges
                     if "Links" in response_account_x_url.dict and "Role" in response_account_x_url.dict["Links"]:
-                        accounts_role_url = response_account_x_url.dict["Links"]["Role"]["@odata.id"]
+                        accounts_role_url = response_account_x_url.dict["Links"]["Role"][utils.ODATA_ID]
                     else:
                         user_details.append(bmc_user)
                         continue
                     # Get the BMC user privileges info
                     response_accounts_role_url = REDFISH_OBJ.get(accounts_role_url, None)
-                    if response_accounts_role_url.status == 200:
+                    if response_accounts_role_url.status == utils.HTTP_OK:
                         AssignedPrivileges = response_accounts_role_url.dict["AssignedPrivileges"]
                         if "OemPrivileges" in response_accounts_role_url.dict:
                             OemPrivileges = response_accounts_role_url.dict["OemPrivileges"]

@@ -87,9 +87,9 @@ def update_bmc_user_snmpinfo(ip, login_account, login_password,
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server
         REDFISH_OBJ.login(auth="basic")
     except:
@@ -100,21 +100,21 @@ def update_bmc_user_snmpinfo(ip, login_account, login_password,
     # change specified username account's snmp info
     try:
         # Get response_base_url resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
 
         # Get account service url
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict['AccountService']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
             return result
 
         # Get AccountService resource
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status == 200:
-            accounts_url = response_account_service_url.dict['Accounts']['@odata.id']
+        if response_account_service_url.status == utils.HTTP_OK:
+            accounts_url = response_account_service_url.dict['Accounts'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (account_service_url, response_account_service_url.status, error_message)}
@@ -122,18 +122,18 @@ def update_bmc_user_snmpinfo(ip, login_account, login_password,
 
         # Get BMC user uri list
         response_accounts_url = REDFISH_OBJ.get(accounts_url, None)
-        if response_accounts_url.status != 200:
+        if response_accounts_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_accounts_url)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (accounts_url,
                 response_accounts_url.status, error_message)}
             return result
 
-        account_count = response_accounts_url.dict["Members@odata.count"]
+        account_count = response_accounts_url.dict[utils.ODATA_COUNT]
         # Loop the BMC user uri list and get bmc username to locate specified one
         for x in range(0, account_count):
-            account_x_url = response_accounts_url.dict["Members"][x]["@odata.id"]
+            account_x_url = response_accounts_url.dict["Members"][x][utils.ODATA_ID]
             response_account_x_url = REDFISH_OBJ.get(account_x_url, None)
-            if response_account_x_url.status != 200:# account_x_url response failed
+            if response_account_x_url.status != utils.HTTP_OK:# account_x_url response failed
                 try:
                     error_message = utils.get_extended_error(response_account_x_url)
                 except:
@@ -163,7 +163,7 @@ def update_bmc_user_snmpinfo(ip, login_account, login_password,
                 if privacy_password is not None and privacy_password != '':
                     parameter["SNMP"]["EncryptionKey"] = privacy_password
                 response_modified = REDFISH_OBJ.patch(account_x_url, body=parameter, headers=headers)
-                if response_modified.status in [200,204]:
+                if response_modified.status in utils.SUCCESS_200_204:
                     result = {'ret': True, 'msg': "The BMC user '%s' snmp info is successfully updated." % username}
                     return result
                 else:

@@ -46,9 +46,9 @@ def get_bios_attribute(ip, login_account, login_password, system_id, attribute_n
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -58,7 +58,7 @@ def get_bios_attribute(ip, login_account, login_password, system_id, attribute_n
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1",system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX,system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
@@ -66,9 +66,9 @@ def get_bios_attribute(ip, login_account, login_password, system_id, attribute_n
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Get the ComputerBios resource
-                bios_url = response_system_url.dict['Bios']['@odata.id']
+                bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
             else:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
@@ -76,7 +76,7 @@ def get_bios_attribute(ip, login_account, login_password, system_id, attribute_n
                 return result
 
             response_bios_url = REDFISH_OBJ.get(bios_url, None)
-            if response_bios_url.status == 200:
+            if response_bios_url.status == utils.HTTP_OK:
                 attribute = response_bios_url.dict['Attributes']
                 bios_attribute = {}
                 if attribute_name in attribute.keys():
@@ -84,7 +84,7 @@ def get_bios_attribute(ip, login_account, login_password, system_id, attribute_n
                     result = {'ret': True, 'msg': bios_attribute}
                 else:
                     result = {'ret': False, 'msg': " No this attribute in the bios attribute"}
-            elif response_bios_url.status == 400:
+            elif response_bios_url.status == utils.HTTP_BAD_REQUEST:
                 result = {'ret': False, 'msg': 'Not supported on this platform'}
                 REDFISH_OBJ.logout()
                 return result

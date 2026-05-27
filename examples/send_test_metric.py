@@ -43,9 +43,9 @@ def send_test_metric(ip, login_account, login_password, reportname):
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -54,23 +54,23 @@ def send_test_metric(ip, login_account, login_password, reportname):
         return result
 
     # Get ServiceRoot resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_telemetry_service_url
-    if response_base_url.status == 200:
+    if response_base_url.status == utils.HTTP_OK:
         if 'TelemetryService' in response_base_url.dict:
-            telemetry_service_url = response_base_url.dict['TelemetryService']['@odata.id']
+            telemetry_service_url = response_base_url.dict['TelemetryService'][utils.ODATA_ID]
         else:
             result = {'ret': False, 'msg': "TelemetryService is not supported"}
             REDFISH_OBJ.logout()
             return result
     else:
-        result = {'ret': False, 'msg': "Access url /redfish/v1 failed. Error code %s" % response_base_url.status}
+        result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % response_base_url.status}
         REDFISH_OBJ.logout()
         return result
 
     # Get TelemetryService resource
     response_telemetry_service_url = REDFISH_OBJ.get(telemetry_service_url, None)
-    if response_telemetry_service_url.status != 200:
+    if response_telemetry_service_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (telemetry_service_url, response_telemetry_service_url.status)}
         REDFISH_OBJ.logout()
         return result
@@ -79,9 +79,9 @@ def send_test_metric(ip, login_account, login_password, reportname):
     summit_test_metric_uri = response_telemetry_service_url.dict['Actions']['#TelemetryService.SubmitTestMetricReport']['target']
 
     # Get MetricReports collection
-    metric_collection_url = response_telemetry_service_url.dict['MetricReports']['@odata.id']
+    metric_collection_url = response_telemetry_service_url.dict['MetricReports'][utils.ODATA_ID]
     response_metric_collection_url = REDFISH_OBJ.get(metric_collection_url, None)
-    if response_metric_collection_url.status != 200:
+    if response_metric_collection_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (metric_collection_url, response_metric_collection_url.status)}
         REDFISH_OBJ.logout()
         return result
@@ -91,7 +91,7 @@ def send_test_metric(ip, login_account, login_password, reportname):
     metric_reportname_list = []
     GeneratedMetricReportValues = []
     for metric_member in response_metric_collection_url.dict["Members"]:
-        metric_name = metric_member['@odata.id'].split('/')[-1]
+        metric_name = metric_member[utils.ODATA_ID].split('/')[-1]
         metric_reportname_list.append(metric_name)
         if reportname == metric_name:
             flag_found = True
@@ -110,10 +110,10 @@ def send_test_metric(ip, login_account, login_password, reportname):
     GeneratedMetricReportValues.append(metric_value_obj)
 
     # POST the metric test report 
-    headers = {"Content-Type": "application/json", "If-match": "*"}
+    headers = {"Content-Type": utils.CONTENT_TYPE_JSON, "If-match": "*"}
     parameter = {"MetricReportName":reportname, "GeneratedMetricReportValues":GeneratedMetricReportValues}
     response_send_metric = REDFISH_OBJ.post(summit_test_metric_uri,headers=headers,body=parameter)
-    if response_send_metric.status == 200 or response_send_metric.status == 204:
+    if response_send_metric.status == utils.HTTP_OK or response_send_metric.status == utils.HTTP_NO_CONTENT:
         result = {"ret":True,"msg":"Send Test Metric successsfully, Metric data: " + str(parameter) }
         try:
             REDFISH_OBJ.logout()

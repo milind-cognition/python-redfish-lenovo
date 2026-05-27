@@ -40,12 +40,12 @@ def get_pci_inventory(ip, login_account, login_password, system_id):
     :returns: returns pci inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1',
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX,
                                              cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
@@ -56,7 +56,7 @@ def get_pci_inventory(ip, login_account, login_password, system_id):
 
     pci_details = []
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -66,7 +66,7 @@ def get_pci_inventory(ip, login_account, login_password, system_id):
         # Get pcidevices collection
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status != 200:
+        if response_system_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (system_url, response_system_url.status)}
             REDFISH_OBJ.logout()
             return result
@@ -78,15 +78,15 @@ def get_pci_inventory(ip, login_account, login_password, system_id):
 
         # If no pcidevice in system, try to get pcidevice info from Chassis
         if members_count == 0 and 'Links' in response_system_url.dict and 'Chassis' in response_system_url.dict['Links']:
-            chassis_url = response_system_url.dict['Links']['Chassis'][0]['@odata.id']
+            chassis_url = response_system_url.dict['Links']['Chassis'][0][utils.ODATA_ID]
             response_chassis_url = REDFISH_OBJ.get(chassis_url, None)
-            if response_chassis_url.status == 200 and 'PCIeDevices' in response_chassis_url.dict:
-                request_url = response_chassis_url.dict['PCIeDevices']['@odata.id']
+            if response_chassis_url.status == utils.HTTP_OK and 'PCIeDevices' in response_chassis_url.dict:
+                request_url = response_chassis_url.dict['PCIeDevices'][utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
-                if response_url.status == 200 and 'Members' in response_url.dict:
+                if response_url.status == utils.HTTP_OK and 'Members' in response_url.dict:
                     pcidevices_collection = response_url.dict['Members']
                     members_count = len(pcidevices_collection)
-            elif response_chassis_url.status == 200 and 'Links' in response_chassis_url.dict and 'PCIeDevices' in response_chassis_url.dict['Links']:
+            elif response_chassis_url.status == utils.HTTP_OK and 'Links' in response_chassis_url.dict and 'PCIeDevices' in response_chassis_url.dict['Links']:
                 pcidevices_collection = response_chassis_url.dict['Links']['PCIeDevices']
                 members_count = len(pcidevices_collection)
 
@@ -94,9 +94,9 @@ def get_pci_inventory(ip, login_account, login_password, system_id):
         for i in range(members_count):
             pci = {}
             # Get members url resource
-            members_url = pcidevices_collection[i]['@odata.id']
+            members_url = pcidevices_collection[i][utils.ODATA_ID]
             response_members_url = REDFISH_OBJ.get(members_url, None)
-            if response_members_url.status != 200:
+            if response_members_url.status != utils.HTTP_OK:
                 result = {'ret': False,
                           'msg': "Access url %s failed. Error code %s" % (members_url, response_members_url.status)}
                 REDFISH_OBJ.logout()
@@ -110,10 +110,10 @@ def get_pci_inventory(ip, login_account, login_password, system_id):
             pci['PCIeFunctions'] = []
             members = []
             if 'PCIeFunctions' in response_members_url.dict and '@odata.id' in response_members_url.dict['PCIeFunctions'] \
-                    and response_members_url.dict['PCIeFunctions']['@odata.id'] is not None:
-                response_pciefunc = REDFISH_OBJ.get(response_members_url.dict['PCIeFunctions']['@odata.id'], None)
-                if response_pciefunc.status != 200:
-                    result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (response_members_url.dict['PCIeFunctions']['@odata.id'], response_pciefunc.status)}
+                    and response_members_url.dict['PCIeFunctions'][utils.ODATA_ID] is not None:
+                response_pciefunc = REDFISH_OBJ.get(response_members_url.dict['PCIeFunctions'][utils.ODATA_ID], None)
+                if response_pciefunc.status != utils.HTTP_OK:
+                    result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (response_members_url.dict['PCIeFunctions'][utils.ODATA_ID], response_pciefunc.status)}
                     REDFISH_OBJ.logout()
                     return result
                 for member in response_pciefunc.dict['Members']:
@@ -126,7 +126,7 @@ def get_pci_inventory(ip, login_account, login_password, system_id):
 
             for member_url in members:
                 pciefunc = {}
-                response_pciefunc_member = REDFISH_OBJ.get(member_url['@odata.id'], None)
+                response_pciefunc_member = REDFISH_OBJ.get(member_url[utils.ODATA_ID], None)
                 for property in ['Id', 'VendorId', 'DeviceId', 'SubsystemId', 'SubsystemVendorId', 'DeviceClass', 'FunctionId', 'FunctionType']:
                     if property in response_pciefunc_member.dict:
                         pciefunc[property] = response_pciefunc_member.dict[property]

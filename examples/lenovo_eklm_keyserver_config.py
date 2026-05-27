@@ -64,9 +64,9 @@ def lenovo_eklm_keyserver_config(ip, login_account, login_password, kmprotocol, 
         return result
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -77,18 +77,17 @@ def lenovo_eklm_keyserver_config(ip, login_account, login_password, kmprotocol, 
         return result
 
     # Get /redfish/v1
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-    if response_base_url.status != 200:
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+    if response_base_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-            '/redfish/v1', response_base_url.status, error_message)}
+        result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
 
     # Get /redfish/v1/Managers
-    managers_url = response_base_url.dict['Managers']['@odata.id']
+    managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     response_managers_url = REDFISH_OBJ.get(managers_url, None)
-    if response_managers_url.status != 200:
+    if response_managers_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_managers_url)
         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
             managers_url, response_managers_url.status, error_message)}
@@ -98,16 +97,16 @@ def lenovo_eklm_keyserver_config(ip, login_account, login_password, kmprotocol, 
     # Access /redfish/v1/Managers/1 to get SecureKeyLifecycleService url
     eklm_url = None
     for request in response_managers_url.dict['Members']:
-        request_url = request['@odata.id']
+        request_url = request[utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
             REDFISH_OBJ.logout()
             return result
         if 'SecureKeyLifecycleService' in str(response_url.dict):
-            eklm_url = response_url.dict['Oem']['Lenovo']['SecureKeyLifecycleService']['@odata.id']
+            eklm_url = response_url.dict['Oem']['Lenovo']['SecureKeyLifecycleService'][utils.ODATA_ID]
             break
 
     # Return here when EKLM feature is not supported
@@ -120,7 +119,7 @@ def lenovo_eklm_keyserver_config(ip, login_account, login_password, kmprotocol, 
     if kmprotocol == 'SKLM':
         request_url = eklm_url
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -144,7 +143,7 @@ def lenovo_eklm_keyserver_config(ip, login_account, login_password, kmprotocol, 
     headers = {'If-Match': '*'}
     request_url = eklm_url
     response_url = REDFISH_OBJ.patch(request_url, body=requestbody, headers=headers)
-    if response_url.status in [200, 204]:
+    if response_url.status in utils.SUCCESS_200_204:
         result = {'ret': True, 'msg': "Configure EKLM key server successfully"}
         REDFISH_OBJ.logout()
         return result

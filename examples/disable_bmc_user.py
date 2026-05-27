@@ -40,12 +40,12 @@ def disable_bmc_user(ip, login_account, login_password, username):
     :returns: returns disable user result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -54,20 +54,20 @@ def disable_bmc_user(ip, login_account, login_password, username):
         return result
     try:
         # Get response_base_url resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get account service url
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict['AccountService']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                 response_base_url.status, error_message)}
             return result
 
         # Get AccountService resource
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status == 200:
-            accounts_url = response_account_service_url.dict['Accounts']['@odata.id']
+        if response_account_service_url.status == utils.HTTP_OK:
+            accounts_url = response_account_service_url.dict['Accounts'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -76,14 +76,14 @@ def disable_bmc_user(ip, login_account, login_password, username):
 
         # Get url accounts resource
         response_accounts_url = REDFISH_OBJ.get(accounts_url, None)
-        if response_accounts_url.status == 200:
-            account_count = response_accounts_url.dict["Members@odata.count"]
+        if response_accounts_url.status == utils.HTTP_OK:
+            account_count = response_accounts_url.dict[utils.ODATA_COUNT]
 
             # Loop the BMC user list and get all the bmc username
             for x in range(0, account_count):
-                account_x_url = response_accounts_url.dict["Members"][x]["@odata.id"]
+                account_x_url = response_accounts_url.dict["Members"][x][utils.ODATA_ID]
                 response_account_x_url = REDFISH_OBJ.get(account_x_url, None)
-                if response_account_x_url.status == 200:
+                if response_account_x_url.status == utils.HTTP_OK:
                     bmc_username = response_account_x_url.dict['UserName']
 
                     # Disabled the BMC user when the specified BMC username is in the BMC user list.
@@ -101,7 +101,7 @@ def disable_bmc_user(ip, login_account, login_password, username):
                         parameter = {"Enabled": False, "UserName": username}
 
                         response_disable_user = REDFISH_OBJ.patch(account_x_url, body=parameter, headers=headers)
-                        if response_disable_user.status in [200,204]:
+                        if response_disable_user.status in utils.SUCCESS_200_204:
                             result = {'ret': True, 'msg': "BMC User %s disabled successfully" % username}
                             return result
                         else:

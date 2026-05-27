@@ -45,9 +45,9 @@ def set_server_asset_tag(ip, login_account, login_password, system_id, asset_tag
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -56,7 +56,7 @@ def set_server_asset_tag(ip, login_account, login_password, system_id, asset_tag
         return result
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1",system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX,system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
@@ -65,7 +65,7 @@ def set_server_asset_tag(ip, login_account, login_password, system_id, asset_tag
             system_url = system[i]
             # get etag to set If-Match precondition
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status != 200:
+            if response_system_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' get failed. response Error code %s \nerror_message: %s" % (
                     system_url, response_system_url.status, error_message)}
@@ -79,7 +79,7 @@ def set_server_asset_tag(ip, login_account, login_password, system_id, asset_tag
             # perform patch to set assettag
             parameter = {"AssetTag": asset_tag}
             response_asset_tag = REDFISH_OBJ.patch(system_url, body=parameter, headers=headers)
-            if response_asset_tag.status in [200, 204]:
+            if response_asset_tag.status in utils.SUCCESS_200_204:
                 result = {'ret': True,
                           'msg': "PATCH command successfully completed for set server asset tag to %s" % asset_tag}
             else:

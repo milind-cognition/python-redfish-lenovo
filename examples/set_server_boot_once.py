@@ -44,12 +44,12 @@ def set_server_boot_once(ip, login_account, login_password, system_id, boot_sour
     :returns: returns set server boot once result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -58,7 +58,7 @@ def set_server_boot_once(ip, login_account, login_password, system_id, boot_sour
         sys.exit(1)
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1",system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX,system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             REDFISH_OBJ.logout()
@@ -67,7 +67,7 @@ def set_server_boot_once(ip, login_account, login_password, system_id, boot_sour
             system_url = system[i]
             # get etag to set If-Match precondition
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status != 200:
+            if response_system_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' get failed. response Error code %s \nerror_message: %s" % (
                     system_url, response_system_url.status, error_message)}
@@ -91,7 +91,7 @@ def set_server_boot_once(ip, login_account, login_password, system_id, boot_sour
             patch_response = REDFISH_OBJ.patch(system_url, body=patch_body, headers=headers)
 
             # If Response does not return 200/OK or 204, print the response Extended Error message
-            if patch_response.status in [200, 204]:
+            if patch_response.status in utils.SUCCESS_200_204:
                 result = {'ret': True, 'msg': "Set server boot once '%s' successfully" % boot_source}
             else:
                 message = utils.get_extended_error(patch_response)

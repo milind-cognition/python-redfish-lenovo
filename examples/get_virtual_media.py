@@ -37,12 +37,12 @@ def get_virtual_media(ip, login_account, login_password):
     :returns: returns get virtual media list when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -52,17 +52,17 @@ def get_virtual_media(ip, login_account, login_password):
 
     try:
         # Get ServiceRoot resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get base url response
         root_virtual_media_urls = []
-        if response_base_url.status == 200:
-            systems_url = response_base_url.dict['Systems']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            systems_url = response_base_url.dict['Systems'][utils.ODATA_ID]
             root_virtual_media_urls.append(systems_url)
-            managers_url = response_base_url.dict['Managers']['@odata.id']
+            managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
             root_virtual_media_urls.append(managers_url)
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
             return result
 
@@ -70,15 +70,15 @@ def get_virtual_media(ip, login_account, login_password):
         for root in root_virtual_media_urls:
             virtual_media_info_list = []
             response_url = REDFISH_OBJ.get(root, None)
-            if response_url.status == 200:
-                for i in range(response_url.dict['Members@odata.count']):
-                    manager_x_url = response_url.dict['Members'][i]['@odata.id']
+            if response_url.status == utils.HTTP_OK:
+                for i in range(response_url.dict[utils.ODATA_COUNT]):
+                    manager_x_url = response_url.dict['Members'][i][utils.ODATA_ID]
                     response_x_url = REDFISH_OBJ.get(manager_x_url, None)
                     virtual_media_url = ""
-                    if response_x_url.status == 200:
+                    if response_x_url.status == utils.HTTP_OK:
                         # Get the virtual media url
                         if "VirtualMedia" in response_x_url.dict.keys():
-                            virtual_media_url = response_x_url.dict["VirtualMedia"]["@odata.id"]
+                            virtual_media_url = response_x_url.dict["VirtualMedia"][utils.ODATA_ID]
                     else:
                         error_message = utils.get_extended_error(response_x_url)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -88,8 +88,8 @@ def get_virtual_media(ip, login_account, login_password):
                     # Get the virtual media response resource
                     if virtual_media_url != "":
                         response_virtual_media = REDFISH_OBJ.get(virtual_media_url, None)
-                        if response_virtual_media.status == 200:
-                            members_count = response_virtual_media.dict["Members@odata.count"]
+                        if response_virtual_media.status == utils.HTTP_OK:
+                            members_count = response_virtual_media.dict[utils.ODATA_COUNT]
                             if members_count == 0:
                                 result = {"ret": True, "entries":"This server doesn't mount virtual media."}
                                 return result
@@ -97,9 +97,9 @@ def get_virtual_media(ip, login_account, login_password):
                             # Loop all the virtual media members and get all the virtual media informations
                             for i in range(members_count):
                                 virtual_media_info = {}
-                                virtual_media_x_url = response_virtual_media.dict["Members"][i]["@odata.id"]
+                                virtual_media_x_url = response_virtual_media.dict["Members"][i][utils.ODATA_ID]
                                 response_virtual_media_x_url = REDFISH_OBJ.get(virtual_media_x_url, None)
-                                if response_virtual_media_x_url.status == 200:
+                                if response_virtual_media_x_url.status == utils.HTTP_OK:
                                     for property in ['Id', 'Name', 'ConnectedVia', 'MediaTypes', 'Image', 'ImageName', 'WriteProtected']:
                                         if property in response_virtual_media_x_url.dict:
                                             virtual_media_info[property] = response_virtual_media_x_url.dict[property]

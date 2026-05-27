@@ -120,12 +120,12 @@ def lenovo_set_snmp_global(ip, login_account, login_password, setting_dict):
                     return result
             alert_recipient['SystemEvents'] = {'AcceptedEvents': setting_dict['SystemEvents'], 'Enabled': True}
 
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object 
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout, 
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE, max_retry=3)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE, max_retry=3)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -133,9 +133,9 @@ def lenovo_set_snmp_global(ip, login_account, login_password, setting_dict):
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
-    base_url = "/redfish/v1"
+    base_url = utils.REDFISH_API_PREFIX
     response_base_url = REDFISH_OBJ.get(base_url, None)
-    if response_base_url.status != 200:
+    if response_base_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_base_url)
         result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
             base_url, response_base_url.status, error_message)}
@@ -143,15 +143,15 @@ def lenovo_set_snmp_global(ip, login_account, login_password, setting_dict):
         return result
     model = utils.get_system_model(response_base_url, REDFISH_OBJ)
 
-    request_url = '/redfish/v1/Managers/1/NetworkProtocol/Oem/Lenovo/SNMP'
+    request_url = utils.REDFISH_API_PREFIX + "/Managers/1/NetworkProtocol/Oem/Lenovo/SNMP"
 
     response_url = REDFISH_OBJ.get(request_url, None)
-    if response_url.status == 404:
+    if response_url.status == utils.HTTP_NOT_FOUND:
         result = {'ret': False, 'msg': 'Target server does not support Oem SNMP resource.'}
         REDFISH_OBJ.logout()
         return result
 
-    if response_url.status != 200:
+    if response_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_url)
         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
             request_url, response_url.status, error_message)}
@@ -216,7 +216,7 @@ def lenovo_set_snmp_global(ip, login_account, login_password, setting_dict):
     headers = {"If-Match": etag}
     print(request_url, patch_body)
     response_url = REDFISH_OBJ.patch(request_url, body=patch_body, headers=headers)
-    if response_url.status in [200,204]:
+    if response_url.status in utils.SUCCESS_200_204:
         result = {'ret': True, 'msg': "The global SNMP info is successfully updated."}
     else:
         error_message = utils.get_extended_error(response_url)

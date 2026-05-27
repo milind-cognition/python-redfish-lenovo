@@ -39,12 +39,12 @@ def lenovo_get_snmp_global(ip, login_account, login_password):
     :returns: returns snmp global information when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object 
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout, 
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE, max_retry=3)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE, max_retry=3)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -52,15 +52,15 @@ def lenovo_get_snmp_global(ip, login_account, login_password):
         result = {'ret': False, 'msg': "Error_message: %s. Please check if username, password and IP are correct" % repr(e)}
         return result
 
-    request_url = '/redfish/v1/Managers/1/NetworkProtocol/Oem/Lenovo/SNMP'
+    request_url = utils.REDFISH_API_PREFIX + "/Managers/1/NetworkProtocol/Oem/Lenovo/SNMP"
 
     response_url = REDFISH_OBJ.get(request_url, None)
-    if response_url.status == 404:
+    if response_url.status == utils.HTTP_NOT_FOUND:
         result = {'ret': False, 'msg': 'Target server does not support Oem SNMP resource.'}
         REDFISH_OBJ.logout()
         return result
 
-    if response_url.status != 200:
+    if response_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_url)
         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
             request_url, response_url.status, error_message)}

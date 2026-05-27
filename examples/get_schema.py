@@ -39,12 +39,12 @@ def get_schema(ip, login_account, login_password, schema_prefix):
     :returns: returns get schema information result when succeeded or error message when failed
     """
     result = {}
-    login_host = 'https://' + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
@@ -55,24 +55,24 @@ def get_schema(ip, login_account, login_password, schema_prefix):
 
     try:
         # Get ServiceRoot resource
-        response_base_url = REDFISH_OBJ.get("/redfish/v1", None)
-        if response_base_url.status == 200:
-            Json_Schemas = response_base_url.dict['JsonSchemas']['@odata.id']
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            Json_Schemas = response_base_url.dict['JsonSchemas'][utils.ODATA_ID]
             response_json_schemas = REDFISH_OBJ.get(Json_Schemas, None)
-            if response_json_schemas.status == 200:
+            if response_json_schemas.status == utils.HTTP_OK:
                 # Get the all schema list
                 schema_list = response_json_schemas.dict['Members']
                 schema_prefix = schema_prefix
                 schema_uri_info = []
                 if schema_prefix == 'all':
                     for schema in schema_list:
-                        schema_url = schema["@odata.id"]
+                        schema_url = schema[utils.ODATA_ID]
                         schema_prefix = schema_url.split('/')[-1]
                         response = REDFISH_OBJ.get(schema_url, None)
                         for location in response.dict["Location"]:
                             uri = location["Uri"]
                             response_uri = REDFISH_OBJ.get(uri, None)
-                            if response_uri.status == 200:
+                            if response_uri.status == utils.HTTP_OK:
                                 filename = os.getcwd() + os.sep + uri.split("/")[-1]
                                 schema = {}
                                 msg = "Download schema file " + uri.split("/")[-1]
@@ -88,13 +88,13 @@ def get_schema(ip, login_account, login_password, schema_prefix):
                                 schema_uri_info.append(schema)
                 else:
                     for schema in schema_list:
-                        if schema_prefix in schema["@odata.id"]:
-                            schema_url = schema["@odata.id"]
+                        if schema_prefix in schema[utils.ODATA_ID]:
+                            schema_url = schema[utils.ODATA_ID]
                             response = REDFISH_OBJ.get(schema_url, None)
                             for location in response.dict["Location"]:
                                 uri = location["Uri"]
                                 response_uri = REDFISH_OBJ.get(uri, None)
-                                if response_uri.status == 200:
+                                if response_uri.status == utils.HTTP_OK:
                                     filename = os.getcwd() + os.sep + uri.split("/")[-1]
                                     msg = "Download schema file " + uri.split("/")[-1]
                                     schema_uri_info.append(msg)
@@ -114,8 +114,7 @@ def get_schema(ip, login_account, login_password, schema_prefix):
                 return result
         else:
             message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s \n, Error message :%s" % (
-            "/redfish/v1", response_base_url.status, message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \n, Error message :%s" % (utils.REDFISH_API_PREFIX, response_base_url.status, message)}
 
         result['ret'] = True
         result['entries'] = schema_uri_info

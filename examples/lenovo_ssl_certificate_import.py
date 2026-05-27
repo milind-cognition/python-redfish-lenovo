@@ -47,9 +47,9 @@ def lenovo_ssl_certificate_import(ip, login_account, login_password, certfile):
         return result
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -61,18 +61,17 @@ def lenovo_ssl_certificate_import(ip, login_account, login_password, certfile):
 
     try:
         # Get response_base_url
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         # Use standard API /redfish/v1/CertificateService/CertificateLocations first
         if 'CertificateService' in response_base_url.dict:
-            request_url = response_base_url.dict['CertificateService']['@odata.id']
+            request_url = response_base_url.dict['CertificateService'][utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     request_url, response_url.status, error_message)}
@@ -89,9 +88,9 @@ def lenovo_ssl_certificate_import(ip, login_account, login_password, certfile):
                 # Get https certificate uri to set request body
                 https_cert_url = None
                 if 'CertificateLocations' in response_url.dict:
-                    request_url = response_url.dict['CertificateLocations']['@odata.id']
+                    request_url = response_url.dict['CertificateLocations'][utils.ODATA_ID]
                     response_url = REDFISH_OBJ.get(request_url, None)
-                    if response_url.status != 200:
+                    if response_url.status != utils.HTTP_OK:
                         error_message = utils.get_extended_error(response_url)
                         result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                             request_url, response_url.status, error_message)}
@@ -99,13 +98,13 @@ def lenovo_ssl_certificate_import(ip, login_account, login_password, certfile):
                     if 'Links' in response_url.dict and 'Certificates' in response_url.dict['Links']:
                         cert_collection = response_url.dict['Links']['Certificates']
                         for certitem in cert_collection:
-                            cert_url = certitem['@odata.id']
+                            cert_url = certitem[utils.ODATA_ID]
                             if 'HTTPS' not in cert_url:
                                 continue
                             https_cert_url = cert_url
                             break
                 if https_cert_url is None:
-                    https_cert_url = '/redfish/v1/Managers/1/NetworkProtocol/HTTPS/Certificates/1'
+                    https_cert_url = utils.REDFISH_API_PREFIX + "/Managers/1/NetworkProtocol/HTTPS/Certificates/1"
                 request_body['CertificateUri'] = {'@odata.id': https_cert_url}
 
                 # Perform action #CertificateService.ReplaceCertificate
@@ -121,18 +120,18 @@ def lenovo_ssl_certificate_import(ip, login_account, login_password, certfile):
                 return result
 
         # Use Oem API /redfish/v1/Managers/1/Oem/Lenovo/Security
-        managers_url = response_base_url.dict['Managers']['@odata.id']
+        managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status != 200:
+        if response_managers_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_managers_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 managers_url, response_managers_url.status, error_message)}
             return result
         for request in response_managers_url.dict['Members']:
             # Access /redfish/v1/Managers/1
-            request_url = request['@odata.id']
+            request_url = request[utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                     request_url, response_url.status, error_message)}
@@ -148,7 +147,7 @@ def lenovo_ssl_certificate_import(ip, login_account, login_password, certfile):
                 continue
 
             # Set target url for ImportCertificate
-            security_url = response_url.dict["Oem"]["Lenovo"]["Security"]['@odata.id']
+            security_url = response_url.dict["Oem"]["Lenovo"]["Security"][utils.ODATA_ID]
             target_url = security_url + "/Actions/LenovoSecurityService.ImportCertificate"
 
             # Create request body for ImportCertificate

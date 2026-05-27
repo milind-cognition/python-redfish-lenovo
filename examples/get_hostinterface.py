@@ -40,9 +40,9 @@ def get_hostinterface(ip, login_account, login_password):
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
-        login_host = "https://" + ip
+        login_host = utils.HTTPS_PREFIX + ip
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -51,17 +51,17 @@ def get_hostinterface(ip, login_account, login_password):
         return result
 
     # Get ServiceRoot resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_telemetry_service_url
-    if response_base_url.status != 200:
-        result = {'ret': False, 'msg': "Access url /redfish/v1 failed. Error code %s" % response_base_url.status}
+    if response_base_url.status != utils.HTTP_OK:
+        result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % response_base_url.status}
         REDFISH_OBJ.logout()
         return result
 
     # Get Managers colletion resource
-    managers_url = response_base_url.dict["Managers"]['@odata.id']
+    managers_url = response_base_url.dict["Managers"][utils.ODATA_ID]
     response_managers_url = REDFISH_OBJ.get(managers_url, None)
-    if response_managers_url.status != 200:
+    if response_managers_url.status != utils.HTTP_OK:
         result = {'ret': False, 'msg': "Access url %s failed. Error code %s" % (managers_url, response_managers_url.status)}
         REDFISH_OBJ.logout()
         return result
@@ -69,9 +69,9 @@ def get_hostinterface(ip, login_account, login_password):
     # Get each Manager resource
     hostinterfaces = []
     for request in response_managers_url.dict['Members']:
-        request_url = request['@odata.id']
+        request_url = request[utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ( 
                 request_url, response_url.status, error_message)}
@@ -80,9 +80,9 @@ def get_hostinterface(ip, login_account, login_password):
         # Get HostInterfaces collection resource
         if "HostInterfaces" not in response_url.dict:
             continue
-        hostinterfaces_url = response_url.dict["HostInterfaces"]['@odata.id']
+        hostinterfaces_url = response_url.dict["HostInterfaces"][utils.ODATA_ID]
         response_hostinterfaces_url = REDFISH_OBJ.get(hostinterfaces_url, None)
-        if response_hostinterfaces_url.status != 200:
+        if response_hostinterfaces_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_hostinterfaces_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ( 
                 hostinterfaces_url, response_hostinterfaces_url.status, error_message)}
@@ -90,9 +90,9 @@ def get_hostinterface(ip, login_account, login_password):
 
         # Get each HostInterface resource
         for interface in response_hostinterfaces_url.dict['Members']:
-            request_url = interface['@odata.id']
+            request_url = interface[utils.ODATA_ID]
             response_url = REDFISH_OBJ.get(request_url, None)
-            if response_url.status != 200:
+            if response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ( 
                     request_url, response_url.status, error_message)}
@@ -110,9 +110,9 @@ def get_hostinterface(ip, login_account, login_password):
                 continue
 
             # Get HostEthernetInterfaces resource
-            hostethernets_url = response_url.dict["HostEthernetInterfaces"]['@odata.id']
+            hostethernets_url = response_url.dict["HostEthernetInterfaces"][utils.ODATA_ID]
             response_hostethernets_url = REDFISH_OBJ.get(hostethernets_url, None)
-            if response_hostethernets_url.status != 200:
+            if response_hostethernets_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_hostethernets_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ( 
                     hostethernets_url, response_hostethernets_url.status, error_message)}
@@ -121,9 +121,9 @@ def get_hostinterface(ip, login_account, login_password):
             # Get each HostEthernetInterface resource
             HostEthernetInterfaces = []
             for ethernet in response_hostethernets_url.dict['Members']:
-                request_url = ethernet['@odata.id']
+                request_url = ethernet[utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
-                if response_url.status != 200:
+                if response_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ( 
                         request_url, response_url.status, error_message)}

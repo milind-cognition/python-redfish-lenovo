@@ -40,9 +40,9 @@ def lenovo_httpfs_certificate_getinfo(ip, login_account, login_password):
     result = {}
 
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -54,24 +54,24 @@ def lenovo_httpfs_certificate_getinfo(ip, login_account, login_password):
 
     try:
         # Get response_base_url
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % ('/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
-        update_service_url = response_base_url.dict['UpdateService']['@odata.id']
+        update_service_url = response_base_url.dict['UpdateService'][utils.ODATA_ID]
         response_update_service_url = REDFISH_OBJ.get(update_service_url, None)
-        if response_update_service_url.status != 200:
+        if response_update_service_url.status != utils.HTTP_OK:
             message = utils.get_extended_error(response_update_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (
                 update_service_url, response_update_service_url.status, message)}
             return result
         # Check /redfish/v1/UpdateService/RemoteServerCertificates existing
         if "RemoteServerCertificates" in response_update_service_url.dict:
-            remote_cert_url = response_update_service_url.dict["RemoteServerCertificates"]["@odata.id"]
+            remote_cert_url = response_update_service_url.dict["RemoteServerCertificates"][utils.ODATA_ID]
             response_remote_cert = REDFISH_OBJ.get(remote_cert_url, None)
-            if response_remote_cert.status != 200:
+            if response_remote_cert.status != utils.HTTP_OK:
                 message = utils.get_extended_error(response_remote_cert)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s, \nError message :%s" % (
                     remote_cert_url, response_remote_cert.status, message)}
@@ -79,9 +79,9 @@ def lenovo_httpfs_certificate_getinfo(ip, login_account, login_password):
             if "Members" in response_remote_cert.dict:
                 all_certs = []
                 for member in response_remote_cert.dict["Members"]:
-                    request_get_url = member["@odata.id"]
+                    request_get_url = member[utils.ODATA_ID]
                     response_get_url = REDFISH_OBJ.get(request_get_url, None)
-                    if response_get_url.status == 200:
+                    if response_get_url.status == utils.HTTP_OK:
                         cert_info = {}
                         for property in ['ValidNotAfter', 'ValidNotBefore', 'KeyUsage', 'CertificateType',
                                          'Subject', 'CertificateString', 'Issuer', 'Id', '@odata.id']:

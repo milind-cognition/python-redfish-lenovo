@@ -46,12 +46,12 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
     :returns: returns set result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -60,19 +60,19 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
         return result
 
     # Get ServiceBase resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_base_url
-    if response_base_url.status == 200:
-        manager_url = response_base_url.dict['Managers']['@odata.id']
+    if response_base_url.status == utils.HTTP_OK:
+        manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     else:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '/redfish/v1' response error code %s \nerror_message: %s" % (
+        result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
         return result
 
     # Get the manager url response resource
     response_manager_url = REDFISH_OBJ.get(manager_url, None)
-    if response_manager_url.status != 200:
+    if response_manager_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_manager_url)
         result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % ( 
             manager_url, response_manager_url.status, error_message)}
@@ -83,9 +83,9 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
     nic_addr = ip.split(':')[0]  # split port if existing
     StaticNameServers_exist = False
     for request in response_manager_url.dict['Members']:
-        request_url = request['@odata.id']
+        request_url = request[utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -99,9 +99,9 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
         if 'Managers/Self' in request_url and 'Oem' in response_url.dict and 'Ami' in response_url.dict['Oem']:
             flag_SR635_SR655 = True
 
-        request_url = response_url.dict["EthernetInterfaces"]["@odata.id"]
+        request_url = response_url.dict["EthernetInterfaces"][utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -109,9 +109,9 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
 
         # Find target EthernetInterface
         for nic_request in response_url.dict['Members']:
-            sub_request_url = nic_request['@odata.id']
+            sub_request_url = nic_request[utils.ODATA_ID]
             sub_response_url = REDFISH_OBJ.get(sub_request_url, None)
-            if sub_response_url.status != 200:
+            if sub_response_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(sub_response_url)
                 result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
                     sub_request_url, sub_response_url.status, error_message)}
@@ -192,10 +192,10 @@ def set_bmc_ipv4(ip, login_account, login_password, dhcp_enabled, static_ip, sta
     # perform set via patch
     headers = {"If-Match": "*"}
     response_network_url = REDFISH_OBJ.patch(target_ethernet_uri, body=payload, headers=headers)
-    if response_network_url.status in [200,204]:
+    if response_network_url.status in utils.SUCCESS_200_204:
         result = {'ret': True, 'msg': "Set BMC ip config successfully"}
-    elif response_network_url.status == 202:
-        task_uri = response_network_url.dict['@odata.id']
+    elif response_network_url.status == utils.HTTP_ACCEPTED:
+        task_uri = response_network_url.dict[utils.ODATA_ID]
         result = {'ret': True, 'msg': "Set BMC IP config successfully. A new task is created with uri of %s, wait 1 minute for the task to complete. "
                                       "If you need, please go to script 'get_all_tasks.py' to check task status." % task_uri}
     else:

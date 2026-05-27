@@ -37,12 +37,12 @@ def lenovo_set_bmc_user_ldap_policy(ip, login_account, login_password, policy):
         :type policy: string
         :returns: returns set BMC authentication policy result when succeeded or error message when failed
         """
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1')
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
 
     # Login into the server and create a session
     try:
@@ -55,17 +55,16 @@ def lenovo_set_bmc_user_ldap_policy(ip, login_account, login_password, policy):
     # Get ServiceBase resource
     try:
         # Get root service
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         # Get AccountService resource
-        accounts_url = response_base_url.dict['AccountService']['@odata.id']
+        accounts_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
         response_accounts_url = REDFISH_OBJ.get(accounts_url, None)
-        if response_accounts_url.status != 200:
+        if response_accounts_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_accounts_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 accounts_url, response_accounts_url.status, error_message)}
@@ -103,7 +102,7 @@ def lenovo_set_bmc_user_ldap_policy(ip, login_account, login_password, policy):
 
         # Send patch to change the allowable login policy
         response_accounts_url = REDFISH_OBJ.patch(accounts_url, body=request_body)
-        if response_accounts_url.status == 200 or response_accounts_url.status == 204:
+        if response_accounts_url.status == utils.HTTP_OK or response_accounts_url.status == utils.HTTP_NO_CONTENT:
             result = {'ret': True, 'msg':"Successfully set logon policy to %s" %(policy)}
             return result
         else:

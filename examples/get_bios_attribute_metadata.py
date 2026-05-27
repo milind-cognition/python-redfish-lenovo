@@ -41,12 +41,12 @@ def get_bios_attribute_metadata(ip, login_account, login_password, system_id):
     :returns: returns bios attribute metadata when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -55,7 +55,7 @@ def get_bios_attribute_metadata(ip, login_account, login_password, system_id):
         return result
 
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -63,10 +63,10 @@ def get_bios_attribute_metadata(ip, login_account, login_password, system_id):
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status == 200:
+        if response_system_url.status == utils.HTTP_OK:
             if len(system) > 1 and 'Bios' not in response_system_url.dict:
                 continue
-            bios_url = response_system_url.dict['Bios']['@odata.id']
+            bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
         else:
             result = {'ret': False, 'msg': "response system url Error code %s" % response_system_url.status}
             REDFISH_OBJ.logout()
@@ -74,7 +74,7 @@ def get_bios_attribute_metadata(ip, login_account, login_password, system_id):
 
         # Get Bios resource
         response_bios_url = REDFISH_OBJ.get(bios_url, None)
-        if response_bios_url.status != 200:
+        if response_bios_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_bios_url)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s"
                                            % (bios_url, response_bios_url.status, error_message)}
@@ -85,9 +85,9 @@ def get_bios_attribute_metadata(ip, login_account, login_password, system_id):
         attribute_registry = response_bios_url.dict['AttributeRegistry']
 
         # Find the AttributeRegistry json file uri from Registries
-        registry_url = "/redfish/v1/Registries"
+        registry_url = utils.REDFISH_API_PREFIX + "/Registries"
         registry_response = REDFISH_OBJ.get(registry_url, None)
-        if registry_response.status != 200:
+        if registry_response.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(registry_response)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s"
                                            % (registry_url, registry_response.status, error_message)}
@@ -96,14 +96,14 @@ def get_bios_attribute_metadata(ip, login_account, login_password, system_id):
         bios_registry_url = None
         members_list = registry_response.dict["Members"]
         for registry in members_list:
-            if attribute_registry in registry["@odata.id"]:
-                bios_registry_url = registry["@odata.id"]
+            if attribute_registry in registry[utils.ODATA_ID]:
+                bios_registry_url = registry[utils.ODATA_ID]
         if bios_registry_url is None:
             result = {'ret': False, 'msg': "Can not find %s in Registries" % (attribute_registry)}
             REDFISH_OBJ.logout()
             return result
         bios_registry_response = REDFISH_OBJ.get(bios_registry_url, None)
-        if bios_registry_response.status != 200:
+        if bios_registry_response.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(bios_registry_response)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s"
                                            % (bios_registry_url, bios_registry_response.status, error_message)}
@@ -113,7 +113,7 @@ def get_bios_attribute_metadata(ip, login_account, login_password, system_id):
 
         # Download the AttributeRegistry json file
         bios_registry_json_response = REDFISH_OBJ.get(bios_registry_json_url, None)
-        if bios_registry_json_response.status != 200:
+        if bios_registry_json_response.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(bios_registry_json_response)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s"
                                            % (bios_registry_json_url, bios_registry_json_response.status, error_message)}

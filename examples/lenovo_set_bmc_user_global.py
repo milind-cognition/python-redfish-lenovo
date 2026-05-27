@@ -43,8 +43,8 @@ def enable_complex_password(ip, login_account, login_password, enabled, flag_SR6
     :returns: returns result with messages when succeeded or failed
     """
     # Create session connection
-    login_host = "https://" + ip
-    headers = {"Content-Type": "application/json"}
+    login_host = utils.HTTPS_PREFIX + ip
+    headers = {"Content-Type": utils.CONTENT_TYPE_JSON}
     if flag_SR635_SR655:
         session_url = login_host + "/api/session"
     else:
@@ -56,22 +56,22 @@ def enable_complex_password(ip, login_account, login_password, enabled, flag_SR6
     response = s.post(session_url, headers=headers, data=json.dumps(body), verify=False)
     json_response = json.loads(response.content)
 
-    if response.status_code == 200: # set up the connection successfully.
+    if response.status_code == utils.HTTP_OK: # set up the connection successfully.
         # Change Complex Password setting
         setting = {}
         if flag_SR635_SR655:
-            h = {"X-CSRFTOKEN": json_response["CSRFToken"], "Content-Type": "application/json"}
+            h = {"X-CSRFTOKEN": json_response["CSRFToken"], "Content-Type": utils.CONTENT_TYPE_JSON}
             setting_url = login_host + "/api/SetPWComplex"
             setting['Enable'] = "%s" % enabled
         else:
-            h = {"Authorization": "Bearer %s" % (json_response["access_token"]), "Content-Type": "application/json"}
+            h = {"Authorization": "Bearer %s" % (json_response["access_token"]), "Content-Type": utils.CONTENT_TYPE_JSON}
             h['X-XSRF-TOKEN'] = s.cookies.get_dict()['_csrf_token']
             setting_url = login_host + "/api/dataset"
             setting['USER_GlobalPassComplexRequired'] = "%s" % enabled
         
         response_post_uri = s.post(setting_url, headers=h, data=json.dumps(setting), cookies=s.cookies.get_dict(), verify=False)
 
-        if response_post_uri.status_code == 200:
+        if response_post_uri.status_code == utils.HTTP_OK:
             result = {'ret': True, 'msg': "Succeed to change complex password setting."}
         else:
             result = {'ret': False, 'msg': "Failed to change complex password setting, response code  %s" % response_post_uri.status_code}
@@ -112,29 +112,29 @@ def lenovo_set_bmc_user_global(ip, login_account, login_password, setting_dict):
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
     # Login into the server and create a session
     REDFISH_OBJ.login(auth=utils.g_AUTH)
 
     try:
         # Continue to handle other settings except complex password via Redfish
         # Get response_base_url resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
 
         # Get account service url
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict['AccountService']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
             return result
 
         # Get AccountService resource
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status != 200:
+        if response_account_service_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (account_service_url, response_account_service_url.status, error_message)}
             return result
@@ -165,7 +165,7 @@ def lenovo_set_bmc_user_global(ip, login_account, login_password, setting_dict):
 
         flag_SR635_SR655 = False
         # Get the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1", "None", REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX, "None", REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
@@ -173,7 +173,7 @@ def lenovo_set_bmc_user_global(ip, login_account, login_password, setting_dict):
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status != 200:
+            if response_system_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (system_url, response_system_url.status, error_message)}
                 return result
@@ -206,7 +206,7 @@ def lenovo_set_bmc_user_global(ip, login_account, login_password, setting_dict):
         else:
             headers = {"Etag": etag}
         response_modified_global = REDFISH_OBJ.patch(account_service_url, body=global_setting, headers=headers)
-        if response_modified_global.status in [200,204]:
+        if response_modified_global.status in utils.SUCCESS_200_204:
             result = {'ret': True, 'msg': "The BMC user global setting is successfully updated."}
             return result
         else:

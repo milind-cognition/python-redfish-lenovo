@@ -42,12 +42,12 @@ def clear_system_log(ip, login_account, login_password, system_id, type):
     :returns: returns clear system log result when succeeded or error message when failed
     """
     result = {}
-    login_host = 'https://' + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -57,32 +57,32 @@ def clear_system_log(ip, login_account, login_password, system_id, type):
 
     try:
         # Get response_base_url resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status != 200:
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (response_base_url.status, error_message)}
             return result
 
         # Find target LogService url from specified resource type
         if type == "system":
-            resource_url = response_base_url.dict['Systems']['@odata.id']
+            resource_url = response_base_url.dict['Systems'][utils.ODATA_ID]
         elif type == "manager":
-            resource_url = response_base_url.dict['Managers']['@odata.id']
+            resource_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         else:
-            resource_url = response_base_url.dict['Chassis']['@odata.id']
+            resource_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
         response_resource_url = REDFISH_OBJ.get(resource_url, None)
-        if response_resource_url.status != 200:
+        if response_resource_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response resource url %s failed. Error code %s" % (resource_url, response_resource_url.status)}
             return result
-        resource_count = response_resource_url.dict['Members@odata.count']
+        resource_count = response_resource_url.dict[utils.ODATA_COUNT]
         for i in range(resource_count):
-            resource_x_url = response_resource_url.dict['Members'][i]['@odata.id']
+            resource_x_url = response_resource_url.dict['Members'][i][utils.ODATA_ID]
             response_resource_x_url = REDFISH_OBJ.get(resource_x_url, None)
-            if response_resource_x_url.status != 200:
+            if response_resource_x_url.status != utils.HTTP_OK:
                 result = {'ret': False, 'msg': "response resource url %s failed. Error code %s" % (resource_x_url, response_resource_x_url.status)}
                 return result
             if response_resource_x_url.text and "LogServices" in response_resource_x_url.dict:
-                log_services_url = response_resource_x_url.dict['LogServices']['@odata.id']
+                log_services_url = response_resource_x_url.dict['LogServices'][utils.ODATA_ID]
             else:
                 if resource_count > 1:
                     continue
@@ -91,16 +91,16 @@ def clear_system_log(ip, login_account, login_password, system_id, type):
 
             # Clear log from LogServices
             response_log_services_url = REDFISH_OBJ.get(log_services_url, None)
-            if response_log_services_url.status == 200:
+            if response_log_services_url.status == utils.HTTP_OK:
                 members = response_log_services_url.dict['Members']
             else:
                 error_message = utils.get_extended_error(response_log_services_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (log_services_url, response_log_services_url.status,error_message)}
                 return result
             for member in members:
-                log_url = member['@odata.id']
+                log_url = member[utils.ODATA_ID]
                 response_log_url = REDFISH_OBJ.get(log_url, None)
-                if response_log_url.status != 200:
+                if response_log_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_log_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (log_url, response_log_url.status,error_message)}
                     return result
@@ -108,7 +108,7 @@ def clear_system_log(ip, login_account, login_password, system_id, type):
                     if "#LogService.ClearLog" in response_log_url.dict["Actions"]:
                         # Get the clear system log url
                         clear_log_url = response_log_url.dict["Actions"]["#LogService.ClearLog"]["target"]
-                        headers = {"Content-Type":"application/json"}
+                        headers = {"Content-Type":utils.CONTENT_TYPE_JSON}
 
                         # Build request body and send requests to clear the system log
                         body = {}
@@ -116,17 +116,17 @@ def clear_system_log(ip, login_account, login_password, system_id, type):
                         if "@Redfish.ActionInfo" in response_log_url.dict["Actions"]["#LogService.ClearLog"]:
                             actioninfo_url = response_log_url.dict["Actions"]["#LogService.ClearLog"]["@Redfish.ActionInfo"]
                             response_actioninfo_url = REDFISH_OBJ.get(actioninfo_url, None)
-                            if (response_actioninfo_url.status == 200) and ("Parameters" in response_actioninfo_url.dict):
+                            if (response_actioninfo_url.status == utils.HTTP_OK) and ("Parameters" in response_actioninfo_url.dict):
                                 for parameter in response_actioninfo_url.dict["Parameters"]:
                                     if ("Name" in parameter) and ("AllowableValues" in parameter):
                                        body[parameter["Name"]] = parameter["AllowableValues"][0]
                         if not body:
                             body = {"Action": "LogService.ClearLog"}  #default body
                         response_clear_log = REDFISH_OBJ.post(clear_log_url, headers=headers, body=body)
-                        if response_clear_log.status in [200, 204]:
+                        if response_clear_log.status in utils.SUCCESS_200_204:
                             result = {'ret': True, 'msg': "Clear log successfully"}
-                        elif response_clear_log.status == 202:
-                            task_uri = response_clear_log.dict['@odata.id']
+                        elif response_clear_log.status == utils.HTTP_ACCEPTED:
+                            task_uri = response_clear_log.dict[utils.ODATA_ID]
                             result = utils.task_monitor(REDFISH_OBJ, task_uri)
                             # Delete the task when the task state is completed without any warning
                             if result["ret"] is True and "Completed" == result["task_state"] and result['msg'] == '':

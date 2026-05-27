@@ -37,12 +37,12 @@ def get_event_subscriptions(ip, login_account, login_password):
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -53,14 +53,14 @@ def get_event_subscriptions(ip, login_account, login_password):
         return result
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status == 200:
-            event_url = response_base_url.dict["EventService"]["@odata.id"]
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            event_url = response_base_url.dict["EventService"][utils.ODATA_ID]
             response_event_url = REDFISH_OBJ.get(event_url,None)
-            if response_event_url.status == 200:
-                subscriptions_url = response_event_url.dict["Subscriptions"]["@odata.id"]
+            if response_event_url.status == utils.HTTP_OK:
+                subscriptions_url = response_event_url.dict["Subscriptions"][utils.ODATA_ID]
                 response_subscriptions_url = REDFISH_OBJ.get(subscriptions_url,None)
-                if response_subscriptions_url.status == 200:
+                if response_subscriptions_url.status == utils.HTTP_OK:
                     dict_subscriptions = {}
                     for key in response_subscriptions_url.dict:
                         if key.startswith("@") or key == "Members@odata.navigationLink" or key == "Members":
@@ -68,9 +68,9 @@ def get_event_subscriptions(ip, login_account, login_password):
                         dict_subscriptions[key] = response_subscriptions_url.dict[key]
                     list_member = []
                     for item in response_subscriptions_url.dict["Members"]:
-                        sub_url = item["@odata.id"]
+                        sub_url = item[utils.ODATA_ID]
                         sub_url_response = REDFISH_OBJ.get(sub_url,None)
-                        if sub_url_response.status == 200:
+                        if sub_url_response.status == utils.HTTP_OK:
                             tmpdict = {}
                             for key in sub_url_response.dict:
                                 if key.startswith("@"):
@@ -98,8 +98,7 @@ def get_event_subscriptions(ip, login_account, login_password):
                 return result
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
     except Exception as e:
         traceback.print_exc()

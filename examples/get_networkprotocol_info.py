@@ -38,12 +38,12 @@ def get_networkprotocol_info(ip, login_account, login_password):
         """
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     try:
@@ -54,24 +54,23 @@ def get_networkprotocol_info(ip, login_account, login_password):
         return result
     # Get ServiceBase resource
     try:
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            managers_url = response_base_url.dict['Managers']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            managers_url = response_base_url.dict['Managers'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         response_managers_url = REDFISH_OBJ.get(managers_url, None)
-        if response_managers_url.status == 200:
+        if response_managers_url.status == utils.HTTP_OK:
             for request in response_managers_url.dict['Members']:
-                request_url = request['@odata.id']
+                request_url = request[utils.ODATA_ID]
                 response_url = REDFISH_OBJ.get(request_url, None)
                 # Get Network Protocol url from the manager url response
-                if response_url.status == 200:
-                    network_protocol_url = response_url.dict["NetworkProtocol"]['@odata.id']
+                if response_url.status == utils.HTTP_OK:
+                    network_protocol_url = response_url.dict["NetworkProtocol"][utils.ODATA_ID]
                 else:
                     error_message = utils.get_extended_error(response_url)
                     result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
@@ -79,7 +78,7 @@ def get_networkprotocol_info(ip, login_account, login_password):
                     return result
                 network_protocol_dict = {}
                 response_network_protocol_url = REDFISH_OBJ.get(network_protocol_url, None)
-                if response_network_protocol_url.status == 200:
+                if response_network_protocol_url.status == utils.HTTP_OK:
                     for key in response_network_protocol_url.dict:
                         if key not in ["Description", "@odata.context", "@odata.id", "@odata.type",
                                        "@odata.etag", "Links", "Actions", "RelatedItem"]:
@@ -93,10 +92,10 @@ def get_networkprotocol_info(ip, login_account, login_password):
                 # add DNS info
                 if ('Oem' in response_network_protocol_url.dict and 'Lenovo' in response_network_protocol_url.dict['Oem']
                         and 'DNS' in response_network_protocol_url.dict['Oem']['Lenovo']):
-                    dns_url = response_network_protocol_url.dict['Oem']['Lenovo']['DNS']['@odata.id']
+                    dns_url = response_network_protocol_url.dict['Oem']['Lenovo']['DNS'][utils.ODATA_ID]
                     network_protocol_dict['DNS'] = {}
                     response_dns_url = REDFISH_OBJ.get(dns_url, None)
-                    if response_dns_url.status == 200:
+                    if response_dns_url.status == utils.HTTP_OK:
                         for key in response_dns_url.dict:
                             if key not in ["Description", "@odata.context", "@odata.id", "@odata.type",
                                            "@odata.etag", "Id", "Name", "Links", "Actions", "RelatedItem"]:

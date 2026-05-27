@@ -59,12 +59,12 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
                 return result
 
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1')
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth="session")
     except:
@@ -78,18 +78,18 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
 
     try:
         # GET the Accounts resource
-        response_base_url = REDFISH_OBJ.get("/redfish/v1", None)
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict["AccountService"]["@odata.id"]
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict["AccountService"][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s\nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 response_base_url.status, error_message)}
             return result
 
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status == 200:
-            accounts_url = response_account_service_url.dict["Accounts"]["@odata.id"]
+        if response_account_service_url.status == utils.HTTP_OK:
+            accounts_url = response_account_service_url.dict["Accounts"][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
@@ -97,25 +97,25 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
             return result
         # Get all BMC user account
         accounts_url_response = REDFISH_OBJ.get(accounts_url, None)
-        if accounts_url_response.status == 200:
+        if accounts_url_response.status == utils.HTTP_OK:
             # Loop through Accounts and print info
             account_url_list = accounts_url_response.dict["Members"]
             for account_dict in account_url_list:
-                account_url = account_dict["@odata.id"]
+                account_url = account_dict[utils.ODATA_ID]
                 account_url_response = REDFISH_OBJ.get(account_url)
-                if account_url_response.status == 200:
+                if account_url_response.status == utils.HTTP_OK:
                     if user_name == account_url_response.dict["UserName"]:
                         # Check existing SSH public keys, add new key to pubkeys collection
                         pubkeys = []
                         if "Keys" in account_url_response.dict:
-                            account_keys_url = account_url_response.dict["Keys"]["@odata.id"]
+                            account_keys_url = account_url_response.dict["Keys"][utils.ODATA_ID]
                             account_keys_url_response = REDFISH_OBJ.get(account_keys_url)
-                            if account_keys_url_response.status == 200:
+                            if account_keys_url_response.status == utils.HTTP_OK:
                                 account_keys_url_list = account_keys_url_response.dict["Members"]
                                 for keys_dict in account_keys_url_list:
-                                    key_url = keys_dict["@odata.id"]
+                                    key_url = keys_dict[utils.ODATA_ID]
                                     key_url_response = REDFISH_OBJ.get(key_url)
-                                    if key_url_response.status == 200:
+                                    if key_url_response.status == utils.HTTP_OK:
                                         pubkeys.append(key_url_response.dict["KeyString"])
                                 if sshpubkey in pubkeys:
                                     result = {"ret":True, "msg":"The ssh public key has already imported"}
@@ -126,7 +126,7 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
                                 parameter = {"KeyString":sshpubkey, "KeyType": "SSH"}
                                 set_sshpubkey_response = REDFISH_OBJ.post(account_keys_url,body=parameter)
 
-                                if set_sshpubkey_response.status == 201:
+                                if set_sshpubkey_response.status == utils.HTTP_CREATED:
                                     result = {"ret":True, "msg":"Import ssh public key successfully"}
                                     return result
                                 else:
@@ -160,7 +160,7 @@ def lenovo_import_ssh_pubkey(ip, login_account, login_password, user_name, pb_co
                             headers = {"If-Match": etag}
                             parameter = {"Oem":{"Lenovo":{"SSHPublicKey":pubkeys}}}
                             set_sshpubkey_response = REDFISH_OBJ.patch(account_url,body=parameter,headers=headers)
-                            if set_sshpubkey_response.status == 200:
+                            if set_sshpubkey_response.status == utils.HTTP_OK:
                                 result = {"ret":True, "msg":"Import ssh public key successfully"}
                                 return result
                             else:

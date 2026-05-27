@@ -54,12 +54,12 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
     :returns: returns set serial interfaces result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
     
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
@@ -68,10 +68,10 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
         result = {'ret': False, 'msg': "Please check the username, password, IP is correct"}
         return result
     try:
-        base_response = REDFISH_OBJ.get('/redfish/v1', None)
-        if base_response.status == 200:
+        base_response = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if base_response.status == utils.HTTP_OK:
             # get the managers url
-            managers_url = base_response.dict['Managers']['@odata.id']
+            managers_url = base_response.dict['Managers'][utils.ODATA_ID]
         else:
             try:
                 error_message = utils.get_extended_error(base_response)
@@ -82,7 +82,7 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
             return result
 
         managers_url_response = REDFISH_OBJ.get(managers_url, None)
-        if managers_url_response.status == 200:
+        if managers_url_response.status == utils.HTTP_OK:
             # get the managers url collection
             managers_url_collection = managers_url_response.dict['Members']
         else:
@@ -96,12 +96,12 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
 
         # Get the manager url from managers url collection
         for i in managers_url_collection:
-            manager_x_url = i["@odata.id"]
+            manager_x_url = i[utils.ODATA_ID]
             manager_x_url_response = REDFISH_OBJ.get(manager_x_url, None)
-            if manager_x_url_response.status == 200:
+            if manager_x_url_response.status == utils.HTTP_OK:
                 # Get the serial interfaces url
                 if 'SerialInterfaces' in manager_x_url_response.dict:
-                    serial_interfaces_url = manager_x_url_response.dict['SerialInterfaces']['@odata.id']
+                    serial_interfaces_url = manager_x_url_response.dict['SerialInterfaces'][utils.ODATA_ID]
                 else:
                     result = {'ret': False, 'msg': "The serial interface resource does not exist."}
                     return result
@@ -115,7 +115,7 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
 
             # Get the serial interfaces url collection
             serial_interfaces_url_response = REDFISH_OBJ.get(serial_interfaces_url, None)
-            if serial_interfaces_url_response.status == 200:
+            if serial_interfaces_url_response.status == utils.HTTP_OK:
                 serial_interfaces_url_collection = serial_interfaces_url_response.dict['Members']
             else:
                 try:
@@ -131,7 +131,7 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
                 if(index == -1):
                     result = {'ret': False, 'msg': "The specified Interface Id does not exist."}
                     return result
-                serial_interfaces_x_url = serial_interfaces_url_collection[index]['@odata.id']
+                serial_interfaces_x_url = serial_interfaces_url_collection[index][utils.ODATA_ID]
                 body = {}
                 
                 # Build body for set serial intervaces properies value
@@ -157,7 +157,7 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
                 response_serial_interfaces_x_url = REDFISH_OBJ.get(serial_interfaces_x_url, None)
 
                 # Determine and set the OEM attribute value of the serial
-                if response_serial_interfaces_x_url.status == 200:
+                if response_serial_interfaces_x_url.status == utils.HTTP_OK:
                     if "Oem" in response_serial_interfaces_x_url.dict:
                         if "Lenovo" in response_serial_interfaces_x_url.dict['Oem']:
                             lenovo = {}
@@ -204,7 +204,7 @@ def lenovo_set_serial_interfaces(ip, login_account, login_password, interfaceid,
 
                 # Request set serial interface
                 serial_interfaces_x_url_response = REDFISH_OBJ.patch(serial_interfaces_x_url, body=body, headers=headers)
-                if serial_interfaces_x_url_response.status == 200:
+                if serial_interfaces_x_url_response.status == utils.HTTP_OK:
                     result = {'ret': True, 'msg': '%s set Successful'% [key+':'+str(value) for key, value in body.items()]}
                 else:
                     try:

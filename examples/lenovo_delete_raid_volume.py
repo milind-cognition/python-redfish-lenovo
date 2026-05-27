@@ -44,12 +44,12 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
     :returns: returns storage inventory when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1',
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX,
                                              cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
@@ -60,7 +60,7 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
     storage_details = []
 
     # GET the ComputerSystem resource
-    system = utils.get_system_url("/redfish/v1", system_id, REDFISH_OBJ)
+    system = utils.get_system_url(utils.REDFISH_API_PREFIX, system_id, REDFISH_OBJ)
     if not system:
         result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
         REDFISH_OBJ.logout()
@@ -70,7 +70,7 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
     for i in range(len(system)):
         system_url = system[i]
         response_system_url = REDFISH_OBJ.get(system_url, None)
-        if response_system_url.status != 200:
+        if response_system_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response_system_url Error code %s" % response_system_url.status}
             REDFISH_OBJ.logout()
             return result
@@ -79,13 +79,13 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
             continue  # skip the invalid ComputeSystem that has no storage resource
 
         # GET the Storage resources from the ComputerSystem resource
-        storage_url = response_system_url.dict["Storage"]["@odata.id"]
+        storage_url = response_system_url.dict["Storage"][utils.ODATA_ID]
         response_storage_url = REDFISH_OBJ.get(storage_url, None)
-        if response_storage_url.status != 200:
+        if response_storage_url.status != utils.HTTP_OK:
             result = {'ret': False, 'msg': "response storage url Error code %s" % response_storage_url.status}
             REDFISH_OBJ.logout()
 
-        storage_count = response_storage_url.dict["Members@odata.count"]
+        storage_count = response_storage_url.dict[utils.ODATA_COUNT]
         if storage_count == 0:
             continue  # skip the invalid ComputeSystem that has no storage resource
 
@@ -95,9 +95,9 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
         list_raid_volume_urls = []
         list_raid_volume_ids = []
         for raid_index in range(0, storage_count):
-            storage_x_url = response_storage_url.dict["Members"][raid_index]["@odata.id"]
+            storage_x_url = response_storage_url.dict["Members"][raid_index][utils.ODATA_ID]
             response_storage_x_url = REDFISH_OBJ.get(storage_x_url, None)
-            if response_storage_x_url.status != 200:
+            if response_storage_x_url.status != utils.HTTP_OK:
                 result = {'ret': False, 'msg': "response_storage_x_url code %s" % response_storage_x_url.status}
                 REDFISH_OBJ.logout()
                 return result
@@ -110,18 +110,18 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
                 if (raidid != Storage_id) and (raidid != Name):
                     continue  # skip if not match
 
-            volumes_url = response_storage_x_url.dict["Volumes"]["@odata.id"]
+            volumes_url = response_storage_x_url.dict["Volumes"][utils.ODATA_ID]
             response_volumes_url = REDFISH_OBJ.get(volumes_url, None)
-            if response_volumes_url.status != 200:
+            if response_volumes_url.status != utils.HTTP_OK:
                 error_message = utils.get_extended_error(response_volumes_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (volumes_url, response_volumes_url.status, error_message)}
                 return result
 
             volume_num = len(response_volumes_url.dict["Members"])
             for volume_index in range(0, volume_num):
-                volume_url = response_volumes_url.dict["Members"][volume_index]["@odata.id"]
+                volume_url = response_volumes_url.dict["Members"][volume_index][utils.ODATA_ID]
                 response_volume_url = REDFISH_OBJ.get(volume_url, None)
-                if response_volume_url.status != 200:
+                if response_volume_url.status != utils.HTTP_OK:
                     result = {'ret': False, 'msg': "response_volume_url code %s" % response_volume_url.status}
                     REDFISH_OBJ.logout()
                     return result
@@ -165,7 +165,7 @@ def lenovo_delete_raid_volume(ip, login_account, login_password, system_id, raid
 
         # USE DELETE to delete a volume
         response_delete_volume = REDFISH_OBJ.delete(target_raid_volumes_url, None)
-        if response_delete_volume.status in [200, 204]:
+        if response_delete_volume.status in utils.SUCCESS_200_204:
             result = {"ret": True, "msg": "Delete volume successfully"}
             try:
                 REDFISH_OBJ.logout()

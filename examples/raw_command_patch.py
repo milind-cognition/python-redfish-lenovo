@@ -43,12 +43,12 @@ def raw_command_patch(ip, login_account, login_password, resource_uri, body):
     :returns: returns specified resource information when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object 
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout, 
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE, max_retry=3)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE, max_retry=3)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -68,7 +68,7 @@ def raw_command_patch(ip, login_account, login_password, resource_uri, body):
         return result
 
     message_extendedinfo = ""
-    if response_url.status == 200 and "@Message.ExtendedInfo" in response_url.dict:
+    if response_url.status == utils.HTTP_OK and "@Message.ExtendedInfo" in response_url.dict:
         message_extendedinfo = "@Message.ExtendedInfo: " + str(response_url.dict["@Message.ExtendedInfo"])
 
     result['ret'] = True

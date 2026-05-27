@@ -39,40 +39,40 @@ def set_bmc_timezone(ip, login_account, login_password, timezone):
     :returns: returns set BMC timezone result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
 
     # Connect using the BMC address, account name, and password
     # Create a REDFISH object
     REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
 
     # Login into the server and create a session
     REDFISH_OBJ.login(auth=utils.g_AUTH)
 
     # Get ServiceBase resource
-    response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+    response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
     # Get response_base_url
-    if response_base_url.status == 200:
-        manager_url = response_base_url.dict['Managers']['@odata.id']
+    if response_base_url.status == utils.HTTP_OK:
+        manager_url = response_base_url.dict['Managers'][utils.ODATA_ID]
     else:
         error_message = utils.get_extended_error(response_base_url)
-        result = {'ret': False, 'msg': "Url '/redfish/v1' response error code %s \nerror_message: %s" % (
+        result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
             response_base_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
 
     # Get the manager url response resource
     response_manager_url = REDFISH_OBJ.get(manager_url, None)
-    if response_manager_url.status != 200:
+    if response_manager_url.status != utils.HTTP_OK:
         error_message = utils.get_extended_error(response_manager_url)
         result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
             manager_url, response_manager_url.status, error_message)}
         REDFISH_OBJ.logout()
         return result
     for request in response_manager_url.dict['Members']:
-        request_url = request['@odata.id']
+        request_url = request[utils.ODATA_ID]
         response_url = REDFISH_OBJ.get(request_url, None)
-        if response_url.status != 200:
+        if response_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_url)
             result = {'ret': False, 'msg': "Url '%s' response error code %s \nerror_message: %s" % (
                 request_url, response_url.status, error_message)}
@@ -89,7 +89,7 @@ def set_bmc_timezone(ip, login_account, login_password, timezone):
         # Build patch body for request to set timezone
         payload = {"DateTimeLocalOffset":timezone}
         response_url = REDFISH_OBJ.patch(request_url, body=payload, headers=headers)
-        if response_url.status in [200,204]:
+        if response_url.status in utils.SUCCESS_200_204:
             result = {'ret': True, 'msg': "Set BMC timezone successfully"}
             try:
                 REDFISH_OBJ.logout()

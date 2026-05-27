@@ -43,12 +43,12 @@ def lenovo_delete_bmc_user(ip, login_account, login_password, username):
     if username == "" or username.strip() == "":
         result = {"ret":False,"msg":"username invalid please check your input"}
         return result
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -59,43 +59,42 @@ def lenovo_delete_bmc_user(ip, login_account, login_password, username):
     # Get ServiceRoot resource
     try:
         # Get /redfish/v1
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
-        if response_base_url.status == 200:
-            account_service_url = response_base_url.dict['AccountService']['@odata.id']
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
+        if response_base_url.status == utils.HTTP_OK:
+            account_service_url = response_base_url.dict['AccountService'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
-                '/redfish/v1', response_base_url.status, error_message)}
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (utils.REDFISH_API_PREFIX, response_base_url.status, error_message)}
             return result
 
         # Get /redfish/v1/AccountService
         response_account_service_url = REDFISH_OBJ.get(account_service_url, None)
-        if response_account_service_url.status != 200:
+        if response_account_service_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_account_service_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 account_service_url, response_account_service_url.status, error_message)}
             return result
 
         # Get /redfish/v1/AccountService/Accounts
-        accounts_url = response_account_service_url.dict['Accounts']['@odata.id']
+        accounts_url = response_account_service_url.dict['Accounts'][utils.ODATA_ID]
         response_accounts_url = REDFISH_OBJ.get(accounts_url, None)
         # Get the user account url
-        if response_accounts_url.status != 200:
+        if response_accounts_url.status != utils.HTTP_OK:
             error_message = utils.get_extended_error(response_accounts_url)
             result = {'ret': False, 'msg': "Url '%s' response Error code %s\nerror_message: %s" % (
                 accounts_url, response_accounts_url.status, error_message)}
             return result
 
         # Find target account url
-        max_account_num = response_accounts_url.dict["Members@odata.count"]
+        max_account_num = response_accounts_url.dict[utils.ODATA_COUNT]
         list_account_url = []
         for i in range(max_account_num):
-            account_url = response_accounts_url.dict["Members"][i]["@odata.id"]
+            account_url = response_accounts_url.dict["Members"][i][utils.ODATA_ID]
             list_account_url.append(account_url)
         dest_account_url = ""
         for account_url in list_account_url:
             response_account_url = REDFISH_OBJ.get(account_url, None)
-            if response_account_url.status == 200:
+            if response_account_url.status == utils.HTTP_OK:
                 account_username = response_account_url.dict["UserName"]
                 if account_username == username:
                     dest_account_url = account_url
@@ -125,7 +124,7 @@ def lenovo_delete_bmc_user(ip, login_account, login_password, username):
             headers = {"If-Match": "*" }
             # delete bmc user
             response_delete_account_url = REDFISH_OBJ.delete(dest_account_url, headers=headers)
-            if response_delete_account_url.status == 200 or response_delete_account_url.status == 204:
+            if response_delete_account_url.status == utils.HTTP_OK or response_delete_account_url.status == utils.HTTP_NO_CONTENT:
                 result = {'ret': True, 'msg': "account %s delete successfully" % username}
                 return result
             else:
@@ -143,7 +142,7 @@ def lenovo_delete_bmc_user(ip, login_account, login_password, username):
             }
             #delete bmc user
             response_delete_account_url = REDFISH_OBJ.patch(dest_account_url, body=parameter, headers=headers)
-            if response_delete_account_url.status in [200, 204]:
+            if response_delete_account_url.status in utils.SUCCESS_200_204:
                 result = {'ret': True, 'msg': "Account %s deleted successfully" % username}
                 return result
             else:

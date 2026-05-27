@@ -47,12 +47,12 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
     :returns: returns set bios password result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -62,7 +62,7 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
 
     try:
         # GET the ComputerSystem resource
-        system = utils.get_system_url("/redfish/v1",system_id, REDFISH_OBJ)
+        system = utils.get_system_url(utils.REDFISH_API_PREFIX,system_id, REDFISH_OBJ)
         if not system:
             result = {'ret': False, 'msg': "This system id is not exist or system member is None"}
             return result
@@ -70,11 +70,11 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
         for i in range(len(system)):
             system_url = system[i]
             response_system_url = REDFISH_OBJ.get(system_url, None)
-            if response_system_url.status == 200:
+            if response_system_url.status == utils.HTTP_OK:
                 # Get the ComputerBios resource
                 if len(system) > 1 and 'Bios' not in response_system_url.dict:
                     continue
-                bios_url = response_system_url.dict['Bios']['@odata.id']
+                bios_url = response_system_url.dict['Bios'][utils.ODATA_ID]
             else:
                 error_message = utils.get_extended_error(response_system_url)
                 result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
@@ -82,30 +82,30 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
                 return result
 
             response_bios_url = REDFISH_OBJ.get(bios_url, None)
-            if response_bios_url.status == 200:
+            if response_bios_url.status == utils.HTTP_OK:
                 # Get password name allowable value list
                 password_allowed_values = []
                 if "PasswordName@Redfish.AllowableValues" in response_bios_url.dict["Actions"]["#Bios.ChangePassword"]:
                     password_allowed_values = response_bios_url.dict["Actions"]["#Bios.ChangePassword"]["PasswordName@Redfish.AllowableValues"]
                 else:
                     attribute_registry = response_bios_url.dict['AttributeRegistry']
-                    registry_url = "/redfish/v1/Registries"
+                    registry_url = utils.REDFISH_API_PREFIX + "/Registries"
                     bios_registry_url = ""
                     registry_response = REDFISH_OBJ.get(registry_url, None)
-                    if registry_response.status == 200:
+                    if registry_response.status == utils.HTTP_OK:
                         members_list = registry_response.dict["Members"]
                         for registry in members_list:
-                            if attribute_registry in registry["@odata.id"]:
-                                bios_registry_url = registry["@odata.id"]
+                            if attribute_registry in registry[utils.ODATA_ID]:
+                                bios_registry_url = registry[utils.ODATA_ID]
                     bios_registry_json_url = ""
                     if bios_registry_url != "":
                         bios_registry_response = REDFISH_OBJ.get(bios_registry_url, None)
-                        if bios_registry_response.status == 200:
+                        if bios_registry_response.status == utils.HTTP_OK:
                             bios_registry_json_url = bios_registry_response.dict["Location"][0]["Uri"]
                     bios_attribute_list = []
                     if bios_registry_json_url != "":
                         bios_registry_json_response = REDFISH_OBJ.get(bios_registry_json_url, None)
-                        if bios_registry_json_response.status == 200:
+                        if bios_registry_json_response.status == utils.HTTP_OK:
                             bios_attribute_list = bios_registry_json_response.dict["RegistryEntries"]["Attributes"]
 
                     for bios_attribute in bios_attribute_list:
@@ -154,7 +154,7 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
                     if "@Redfish.ActionInfo" in response_bios_url.dict["Actions"]["#Bios.ChangePassword"]:
                         actioninfo_url = response_bios_url.dict["Actions"]["#Bios.ChangePassword"]["@Redfish.ActionInfo"]
                         response_actioninfo_url = REDFISH_OBJ.get(actioninfo_url, None)
-                        if (response_actioninfo_url.status == 200) and ("Parameters" in response_actioninfo_url.dict):
+                        if (response_actioninfo_url.status == utils.HTTP_OK) and ("Parameters" in response_actioninfo_url.dict):
                             for parameter in response_actioninfo_url.dict["Parameters"]:
                                 if ("OldPassword" == parameter["Name"]) and (True == parameter["Required"]):
                                     if oldbiospass == None:
@@ -172,7 +172,7 @@ def set_bios_password(ip, login_account, login_password, system_id, bios_passwor
 
                 # Change password
                 response_change_password = REDFISH_OBJ.post(change_password_url, body=requestbody)
-                if response_change_password.status in [200, 204]:
+                if response_change_password.status in utils.SUCCESS_200_204:
                     result = {'ret': True, 'msg': 'Setting BIOS password successfully'}
                     # Note: For SR635 and SR655 servers, if new password not meet BIOS password policy requirement,
                     #       redfish API may fail to identify errors and return success. In this case,

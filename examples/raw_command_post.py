@@ -44,12 +44,12 @@ def raw_command_post(ip, login_account, login_password, action_target, body=None
     :returns: returns specified resource information when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object 
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout, 
-                                             password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE, max_retry=3)
+                                             password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE, max_retry=3)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except Exception as e:
@@ -71,15 +71,15 @@ def raw_command_post(ip, login_account, login_password, action_target, body=None
         return result
 
     message_extendedinfo = ""
-    if response_url.status == 202:
-        task_uri = response_url.dict['@odata.id']
+    if response_url.status == utils.HTTP_ACCEPTED:
+        task_uri = response_url.dict[utils.ODATA_ID]
         print("This is a time consuming action. Start to monitor the generated task %s.\n" %(task_uri))
         result = task_monitor(REDFISH_OBJ, task_uri)
         if result['msg'] != "":
             message_extendedinfo = "task_state: %s, msg: %s" %(result['task_state'], result['msg'])
         else:
             message_extendedinfo = "task_state: %s" %(result['task_state'])
-    elif response_url.status != 204:
+    elif response_url.status != utils.HTTP_NO_CONTENT:
         message_extendedinfo = "Response body: " + str(response_url.dict)
 
     result['ret'] = True
@@ -112,7 +112,7 @@ def task_monitor(REDFISH_OBJ, task_uri):
 
     while True:
         response_task_uri = REDFISH_OBJ.get(task_uri, None)
-        if response_task_uri.status == 200:
+        if response_task_uri.status == utils.HTTP_OK:
             task_state = response_task_uri.dict["TaskState"]
             if 'Messages' in response_task_uri.dict:
                 messages = response_task_uri.dict['Messages']

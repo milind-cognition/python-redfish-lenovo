@@ -39,12 +39,12 @@ def set_chassis_indicator_led(ip, login_account, login_password, led_status):
     :returns: returns set chassis indicator led result when succeeded or error message when failed
     """
     result = {}
-    login_host = "https://" + ip
+    login_host = utils.HTTPS_PREFIX + ip
     try:
         # Connect using the BMC address, account name, and password
         # Create a REDFISH object
         REDFISH_OBJ = redfish.redfish_client(base_url=login_host, username=login_account, timeout=utils.g_timeout,
-                                         password=login_password, default_prefix='/redfish/v1', cafile=utils.g_CAFILE)
+                                         password=login_password, default_prefix=utils.REDFISH_API_PREFIX, cafile=utils.g_CAFILE)
         # Login into the server and create a session
         REDFISH_OBJ.login(auth=utils.g_AUTH)
     except:
@@ -53,29 +53,29 @@ def set_chassis_indicator_led(ip, login_account, login_password, led_status):
         return result
     try:
         # Get ComputerBase resource
-        response_base_url = REDFISH_OBJ.get('/redfish/v1', None)
+        response_base_url = REDFISH_OBJ.get(utils.REDFISH_API_PREFIX, None)
         # Get response_base_url
-        if response_base_url.status == 200:
-            chassis_url = response_base_url.dict['Chassis']['@odata.id']
+        if response_base_url.status == utils.HTTP_OK:
+            chassis_url = response_base_url.dict['Chassis'][utils.ODATA_ID]
         else:
             error_message = utils.get_extended_error(response_base_url)
-            result = {'ret': False, 'msg': "Url '/redfish/v1' response Error code %s \nerror_message: %s" % (
+            result = {'ret': False, 'msg': "Url '%s' response Error code %s \nerror_message: %s" % (
                 response_base_url.status, error_message)}
             return result
         # Get response chassis url resource
         response_chassis_url = REDFISH_OBJ.get(chassis_url, None)
-        if response_chassis_url.status == 200:
-            for i in range(response_chassis_url.dict['Members@odata.count']):
-                led_url = response_chassis_url.dict['Members'][i]['@odata.id']
+        if response_chassis_url.status == utils.HTTP_OK:
+            for i in range(response_chassis_url.dict[utils.ODATA_COUNT]):
+                led_url = response_chassis_url.dict['Members'][i][utils.ODATA_ID]
 
                 # Get Chassis instance
                 response_led_url = REDFISH_OBJ.get(led_url, None)
-                if response_led_url.status != 200:
+                if response_led_url.status != utils.HTTP_OK:
                     error_message = utils.get_extended_error(response_led_url)
                     result = {'ret': False, 'msg': "Url '%s' get failed. response Error code %s \nerror_message: %s" % (
                         led_url, response_led_url.status, error_message)}
                     return result
-                if response_chassis_url.dict['Members@odata.count'] > 1 and (not response_led_url.text or'IndicatorLED' not in response_led_url.dict):
+                if response_chassis_url.dict[utils.ODATA_COUNT] > 1 and (not response_led_url.text or'IndicatorLED' not in response_led_url.dict):
                         continue
 
                 # get etag to set If-Match precondition
@@ -83,12 +83,12 @@ def set_chassis_indicator_led(ip, login_account, login_password, led_status):
                     etag = response_led_url.dict['@odata.etag']
                 else:
                     etag = ""
-                headers = {"If-Match": etag, "Content-Type": "application/json"}
+                headers = {"If-Match": etag, "Content-Type": utils.CONTENT_TYPE_JSON}
 
                 led_status = led_status
                 parameter = {"IndicatorLED": led_status}
                 response_url = REDFISH_OBJ.patch(led_url, body=parameter, headers=headers)
-                if response_url.status in [200, 204]:
+                if response_url.status in utils.SUCCESS_200_204:
                     result = {'ret': True, 'msg': "PATCH command successfully completed '%s' request for chassis indicator LED" % led_status}
                 else:
                     error_message = utils.get_extended_error(response_url)
